@@ -727,3 +727,14 @@ network is kept outside the repo, since nothing uses it.
 Their bot builds the `Dockerfile` at the root of a repository, so the entry goes in a repo of its
 own (the `entry/` folder as its root), then a submission issue on
 `SimonLucas/planet-wars-rts-submissions` names that repo at a specific commit.
+
+The branch `planetwars-entry` of this repo holds commits whose root is `entry/`, made without a checkout:
+`git commit-tree $(git rev-parse HEAD:planetwars/entry) -m "..."`, then pushed to that branch. The first,
+`0fe5446`, is `entry/` as of `71d0207` (the compiled play-outs, search `4:30`), submitted as `crunchy-planner`:
+
+```yaml
+id: crunchy-planner
+repo_url: https://github.com/Crunchy000/astroids/commit/0fe5446c18773de19bf971ed44766729c2c0356e
+port: 8080
+commit: 0fe5446c18773de19bf971ed44766729c2c0356e
+```
