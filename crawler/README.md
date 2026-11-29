@@ -26,7 +26,7 @@ A first-person, step-and-turn dungeon crawler for phones. Four heroes go down th
 
 ### The art
 
-- **Monsters and heroes:** the blocky monsters (each seen from the front, the side and the back) and the four framed hero portraits were made in Gemini for this game. Each view was cut out with `rembg` and reduced by `tools/split_views.py`, which gives all of a monster's views one scale, one palette and the same foot line. The party cards use a square crop of each portrait; the profile shows the whole picture.
+- **Monsters and heroes:** the blocky monsters (each seen from the front, the side and the back) and the four framed hero portraits were made in Gemini for this game. `tools/cut_views.py SHEETS_DIR` cuts each view out: the flat-magenta sheet with a colour key that unmixes the magenta from soft edges, the sheets painted on a fake grey checkerboard with BiRefNet masks plus a clean-up that takes back flames the model let go, keeps real gaps open, and removes checker grey from the edges without eating thin horns or flames. `tools/split_views.py` then gives all of a monster's views one scale, one palette and the same foot line. The party cards use a square crop of each portrait; the profile shows the whole picture.
 - **Gear icons:** `tools/gear_icons.py` draws all 36 weapon and armour icons from simple shapes on a 16x16 grid in each tier's colours.
 - **The blocky figure** on the profile screen is drawn live in `game.js` (boxes in an oblique view, two pixels per block) and changes with every piece of armour.
 - **Everything else** (wall, floor and door textures, wall details, items and the title picture) was painted on a Google Colab T4 GPU with Stable Diffusion XL and the `nerijs/pixel-art-xl` LoRA, then turned into true low-resolution pixel art here:
@@ -93,7 +93,8 @@ CC0 collections need no credit; they are listed with thanks. The one CC-BY colle
 | [Stable Diffusion XL base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | Stability AI | CreativeML Open RAIL++-M | wall, floor and door textures, wall details, items and the title picture |
 | [Pixel Art XL LoRA](https://huggingface.co/nerijs/pixel-art-xl) | nerijs | CreativeML Open RAIL-M | the pixel-art style for the pictures above |
 | [SDXL VAE fp16 fix](https://huggingface.co/madebyollin/sdxl-vae-fp16-fix) | madebyollin | MIT | decoding those pictures in half precision |
-| [rembg](https://github.com/danielgatis/rembg) with its IS-Net (isnet-general-use) and U²-Net models | Daniel Gatis; models by Xuebin Qin and others | MIT; models Apache 2.0 | cutting monsters, items and decals out of their backgrounds |
+| [rembg](https://github.com/danielgatis/rembg) with its IS-Net (isnet-general-use) model | Daniel Gatis; model by Xuebin Qin and others | MIT; model Apache 2.0 | cutting items and decals out of their backgrounds |
+| [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) (birefnet-general, run through rembg) | Peng Zheng and others | MIT | masking the monsters on the checkerboard sheets |
 
 ### Tools used to build it (not shipped with the game)
 

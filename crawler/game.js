@@ -54,9 +54,9 @@ const MONSTERS = {
   spider: { name: 'Crypt spider', hp: 26, dmg: [4, 8], atk: 1.0, move: 0.6, xp: 14, h: 0.5, drop: 0.25 },
   golem: { name: 'Moss golem', hp: 70, dmg: [6, 12], atk: 1.9, move: 1.7, xp: 26, h: 1.05, armor: 1, drop: 0.55 },
   mimic: { name: 'Mimic', hp: 70, dmg: [6, 11], atk: 1.3, move: 1.3, xp: 30, h: 0.55, mimic: true, drop: 1, gearDrop: true },
-  drake: { name: 'Moss drake', hp: 170, dmg: [7, 13], atk: 1.5, move: 0.9, xp: 70, h: 0.9, armor: 1, ranged: 5.5, rdmg: [8, 13], rfx: 'fx_acid', rflash: '#5cff7a', loot: 'chest3' },
+  drake: { name: 'Moss drake', hp: 170, dmg: [7, 13], atk: 1.5, move: 0.9, xp: 70, h: 0.94, armor: 1, ranged: 5.5, rdmg: [8, 13], rfx: 'fx_acid', rflash: '#5cff7a', loot: 'chest3' },
   imp: { name: 'Ember imp', hp: 32, dmg: [5, 9], atk: 1.1, move: 0.65, xp: 20, h: 0.6, fly: 0.25, drop: 0.3 },
-  magma: { name: 'Magma golem', hp: 100, dmg: [8, 14], atk: 1.6, move: 1.3, xp: 40, h: 1.05, armor: 2, drop: 0.75 },
+  magma: { name: 'Magma golem', hp: 100, dmg: [8, 14], atk: 1.6, move: 1.3, xp: 40, h: 1.15, armor: 2, drop: 0.75 },
   vampire: { name: 'Lord Vesper', hp: 340, dmg: [10, 17], atk: 1.4, move: 1.6, xp: 0, h: 1.0, armor: 2, boss: true, ranged: 4.2, rdmg: [10, 15], rfx: 'fx_blood', rflash: '#c0142a' },
 };
 const HEROES = [
