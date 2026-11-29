@@ -278,6 +278,11 @@ function shade(c, l, warm) {
   const r = (c & 255) * l, g = ((c >> 8) & 255) * l * (warm ? 0.9 : 1), b = ((c >> 16) & 255) * l * (warm ? 0.78 : 1);
   return 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r);
 }
+// Lay colour s over d with alpha a (0-255): the soft edges of the monster sprites blend into what is behind them.
+function blend(d, s, a) {
+  const k = a / 255, j = 1 - k;
+  return 0xff000000 | ((((s >> 16) & 255) * k + ((d >> 16) & 255) * j) << 16) | ((((s >> 8) & 255) * k + ((d >> 8) & 255) * j) << 8) | ((s & 255) * k + (d & 255) * j);
+}
 
 function render(t) {
   const cam = camera(), lv = L.lv, st = G.st, w = L.w;
@@ -408,11 +413,12 @@ function drawSprites(cam, t) {
       const tx = ((x - left) / wp * tw) | 0;
       for (let y = y0; y < y1; y++) {
         const i = y * VW + x; if (DEPTH[i] < s.d) continue;
-        const c = px[((y - top) / hp * th | 0) * tw + tx];
-        if ((c >>> 24) < 128) continue;
+        const c = px[((y - top) / hp * th | 0) * tw + tx], a = c >>> 24;
+        if (a < 12) continue;
         if (dying && ((x * 7 + y * 13) % 17) / 17 < dying) continue;   // dissolve
-        BUF[i] = flash ? (m.hurt > 0.12 ? 0xffffffff : shade(c | 0x000000ff, 1.2, false)) : shade(c, l, !s.glow);
-        DEPTH[i] = s.d;
+        const o = flash ? (m.hurt > 0.12 ? 0xffffffff : shade(c | 0x000000ff, 1.2, false)) : shade(c, l, !s.glow);
+        if (a < 245) { BUF[i] = blend(BUF[i], o, a); continue; }   // a soft edge: blend, and leave the depth to what is behind
+        BUF[i] = o; DEPTH[i] = s.d;
       }
     }
   }

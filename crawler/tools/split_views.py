@@ -1,8 +1,8 @@
 """Turn a monster seen from several sides into matching sprites: front, side (facing right) and back.
 
 pixel(views, size) takes cut-out views (PIL RGBA, background removed) and gives all of them one scale (set by the front view),
-one shared palette, the same height with their feet aligned, and a dark outline, so a monster stays the same size and colours
-whichever way it turns. The game shows NAME.png, NAME_s.png (mirrored for walking left) and NAME_b.png.
+one shared palette, the same height with their feet aligned, and a dark outline that fades out over two pixels (see soften()),
+so a monster stays the same size and colours whichever way it turns. The game shows NAME.png, NAME_s.png (mirrored for walking left) and NAME_b.png.
 
 The monster art comes from multi-view sheets (front, three-quarter, side and back renders of blocky models). Each view was cut
 out with rembg (isnet-general-use, or u2net where that kept more), mirrored where a side view faced left, and passed to pixel().
@@ -63,8 +63,31 @@ def views(path, order='fsb'):
     return out if set(out) == {'f', 's', 'b'} else None
 
 
-def pixel(vs, size):
-    """One scale for all three views (from the front), a shared palette, feet aligned, outlined."""
+def ring(a):
+    """Pixels just outside the mask a (4-neighbours)."""
+    o = np.zeros_like(a); o[1:] |= a[:-1]; o[:-1] |= a[1:]; o[:, 1:] |= a[:, :-1]; o[:, :-1] |= a[:, 1:]
+    return o & ~a
+
+
+def soften(im, mode='halo', line=(12, 8, 6)):
+    """Soft edges, which the game blends into what is behind the monster. Adds a pixel left, right and on top (the feet stay
+    on the bottom row). 'halo': the dark outline at 150/255 and a second dark ring at 60/255, so the outline fades over two
+    pixels. 'fade': the monster's own outermost pixels at 175/255 and the outline at 85/255."""
+    v = np.array(im.convert('RGBA')).astype(int); h, w = v.shape[:2]
+    pad = np.zeros((h + 1, w + 2, 4), int); pad[1:, 1:-1] = v; v = pad
+    a = v[..., 3] > 0
+    edge_line = a & np.all(v[..., :3] == line, axis=2) & ring(~a)
+    body = a & ~edge_line
+    if mode == 'halo':
+        v[edge_line, 3] = 150
+        out2 = ring(a); out2[-1, :] = False; v[out2] = (*line, 60)
+    elif mode == 'fade':
+        v[body & ring(~body), 3] = 175; v[edge_line, 3] = 85
+    return Image.fromarray(v.astype(np.uint8), 'RGBA')
+
+
+def pixel(vs, size, soft='halo'):
+    """One scale for all three views (from the front), a shared palette, feet aligned, outlined, edges softened."""
     f = vs['f']; k = min(size / f.width, size / f.height)
     sm = {o: v.resize((max(1, round(v.width * k)), max(1, round(v.height * k))), Image.BOX) for o, v in vs.items()}
     H = max(v.height for v in sm.values())
@@ -75,7 +98,7 @@ def pixel(vs, size):
     for o, (x, w) in pos.items():
         v = strip.crop((x, 0, x + w, H))
         v = outline(v)
-        pad = Image.new('RGBA', (w + 2, H + 1), (0, 0, 0, 0)); pad.paste(v, (1, 0)); res[o] = pad
+        pad = Image.new('RGBA', (w + 2, H + 1), (0, 0, 0, 0)); pad.paste(v, (1, 0)); res[o] = soften(pad, soft) if soft else pad
     return res
 
 
