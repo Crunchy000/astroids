@@ -653,7 +653,7 @@ function monsterAttack(m, ranged) {
   // warn about attacks from the side or behind
   const st = G.st, rel = ((dirTo(st.x, st.y, m.x, m.y) - st.dir) + 4) % 4;
   if (rel !== 0) warn(rel);
-  if (h.hp <= 0) { say(`${HEROES[i].name} falls!`, 'bad'); sfx('fall'); }
+  if (h.hp <= 0) { say(`${HEROES[i].name} falls!`, 'bad'); sfx('fall' + i); }
   if (G.heroes.every(x => x.hp <= 0)) lose();
 }
 function armourPts(h) { return ['helm', 'chest', 'legs', 'boots'].reduce((s, k) => s + (h.gear[k] ? ARMOUR[k].pts[ITEMS[h.gear[k]].tier] : 0), 0); }
@@ -734,7 +734,7 @@ function updateFx(dt) {
 // ---------------------------------------------------------------- items
 let selItem = -1;
 function openBag() {
-  selItem = -1; renderBag(); $('bag').classList.add('open'); sfx('open');
+  selItem = -1; renderBag(); $('bag').classList.add('open'); sfx('open_bag');
 }
 let bagSlots = null;
 function renderBag() {
@@ -822,7 +822,7 @@ let heroSel = 0, slotSel = 'weapon';
 function openHero(i) {
   heroSel = i; slotSel = 'weapon';
   document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
-  renderHero(); $('herosheet').classList.add('open'); sfx('open');
+  renderHero(); $('herosheet').classList.add('open'); sfx('open_page');
 }
 function renderHero() {
   const i = heroSel, h = G.heroes[i], def = HEROES[i], w = ITEMS[h.gear.weapon], wr = WEAPONS[w.kind].dmg[w.tier], b = G.dmgBonus;
@@ -1042,7 +1042,7 @@ function openMap() {
   const px = st.x * cs + cs / 2, py = st.y * cs + cs / 2, a = st.dir * Math.PI / 2;
   g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#7dff7a';
   g.beginPath(); g.moveTo(0, -5); g.lineTo(4, 4); g.lineTo(-4, 4); g.closePath(); g.fill(); g.restore();
-  sfx('open');
+  sfx('open_map');
 }
 
 // ---------------------------------------------------------------- end states
@@ -1057,25 +1057,40 @@ function win() {
 }
 function checkpointClear() { try { localStorage.removeItem('lanternfall2'); } catch (e) { /* ignore */ } }
 
-// ---------------------------------------------------------------- audio (synthesised)
-// Every sound is built here from oscillators and filtered noise. The master bus has a compressor and a stone-room echo,
-// a monster's sounds are panned and quietened by where it stands, and each floor has its own ambience.
+// ---------------------------------------------------------------- audio (recorded sound effects)
+// Every sound is a recorded clip from free CC0 packs (see tools/build_sounds.py), loaded after the first tap.
+// A compressor and a stone-room echo sit on the master bus, a monster's sounds are panned and quietened by where it
+// stands, each clip plays at a slightly different pitch each time, and each floor has its own ambience.
 let AC = null, master = null, sfxIn = null, verbIn = null, OUT = null, muted = false;
 try { muted = localStorage.getItem('lanternfall-mute') === '1'; } catch (e) { /* ignore */ }
+const SFX = {};   // name -> decoded variants
 function audioStart() {
   if (AC || muted) { if (AC && AC.state === 'suspended') AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     const comp = AC.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.25;
-    master = AC.createGain(); master.gain.value = 0.8; master.connect(comp); comp.connect(AC.destination);
-    sfxIn = AC.createGain(); sfxIn.gain.value = 3; sfxIn.connect(master);   // sound effects sit well above the ambience
-    verbIn = AC.createBiquadFilter(); verbIn.type = 'lowpass'; verbIn.frequency.value = 3200;   // a dark echo, no hiss
-    const verb = AC.createConvolver(); verb.buffer = roomIR(2.4, 3.4);
-    const wet = AC.createGain(); wet.gain.value = 0.55; verbIn.connect(verb); verb.connect(wet); wet.connect(sfxIn);
-    OUT = bus(0, 1, 0.2);
-    ambience(G && G.floor ? G.floor : 0);
+    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
+    master = AC.createGain(); master.gain.value = 0.9; master.connect(comp); comp.connect(AC.destination);
+    sfxIn = AC.createGain(); sfxIn.connect(master);
+    verbIn = AC.createBiquadFilter(); verbIn.type = 'lowpass'; verbIn.frequency.value = 3500;
+    const verb = AC.createConvolver(); verb.buffer = roomIR(2.2, 3.4);
+    const wet = AC.createGain(); wet.gain.value = 0.5; verbIn.connect(verb); verb.connect(wet); wet.connect(sfxIn);
+    OUT = bus(0, 1, 0.1);
+    loadSounds();
   } catch (e) { AC = null; }
+}
+function decode(buf) { return new Promise((res, rej) => AC.decodeAudioData(buf, res, rej)); }   // the callback form works on older Safari too
+async function loadSounds() {
+  try {
+    const idx = await (await fetch(`assets/sfx/index.json?v=${BUILD}`)).json(), names = Object.keys(idx);
+    names.sort((a, b) => (b.startsWith('amb') ? 1 : 0) - (a.startsWith('amb') ? 1 : 0));   // the ambience first
+    await Promise.all(names.map(async n => {
+      const got = await Promise.all(Array.from({ length: idx[n] }, (_, k) =>
+        fetch(`assets/sfx/${idx[n] > 1 ? `${n}_${k + 1}` : n}.mp3?v=${BUILD}`).then(r => r.arrayBuffer()).then(decode).catch(() => null)));
+      SFX[n] = got.filter(Boolean);
+      if (n.startsWith('amb') && G) ambience(G.floor || 0, true);
+    }));
+  } catch (e) { /* the game plays on in silence */ }
 }
 function roomIR(sec, decay) {   // impulse response of a stone corridor: a few early reflections, then a fading tail
   const r = AC.sampleRate, n = r * sec | 0, b = AC.createBuffer(2, n, r);
@@ -1094,245 +1109,140 @@ function bus(pan, vol, wet) {   // a destination for one sound: loudness, stereo
   if (wet) { const s = AC.createGain(); s.gain.value = wet; n.connect(s); s.connect(verbIn); }
   return g;
 }
-let noiseBuf = null;
-function noiseBuffer() {
-  if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
-  return noiseBuf;
+// Play one recorded sound: a random variant at a slightly different pitch each time. o.v volume, o.rate pitch,
+// o.at delay in seconds, o.vary 0 for exact pitch.
+function clip(name, o = {}) {
+  const list = SFX[name]; if (!list || !list.length) return;
+  const s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = list[Math.random() * list.length | 0];
+  s.playbackRate.value = (o.rate || 1) * (o.vary === 0 ? 1 : 0.94 + Math.random() * 0.12);
+  g.gain.value = o.v === undefined ? 1 : o.v;
+  s.connect(g); g.connect(OUT || sfxIn); s.start(AC.currentTime + (o.at || 0));
 }
-// One voice: an oscillator (f, type) or noise, with an optional pitch glide (f2), vibrato (vib Hz deep at vibF),
-// a filter (filt, ff, sweeping to ff2, q), an attack (a), a hold and a decay (d), starting `at` seconds from now.
-function syn(o) {
-  const t0 = AC.currentTime + (o.at || 0), d = o.d || 0.2, a = o.a || 0.004, hold = o.hold || 0, end = t0 + a + hold + d;
-  let src;
-  if (o.noise) { src = AC.createBufferSource(); src.buffer = noiseBuffer(); src.loop = true; src.playbackRate.value = o.rate || 1; }
-  else {
-    src = AC.createOscillator(); src.type = o.type || 'square'; src.frequency.setValueAtTime(o.f, t0);
-    if (o.f2) src.frequency.exponentialRampToValueAtTime(o.f2, t0 + (o.glide || a + hold + d));
-    if (o.vib) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = o.vibF || 6; lg.gain.value = o.vib; l.connect(lg); lg.connect(src.frequency); l.start(t0); l.stop(end + 0.05); }
-  }
-  let node = src;
-  if (o.filt) {
-    const f = AC.createBiquadFilter(); f.type = o.filt; f.frequency.setValueAtTime(o.ff || 1000, t0);
-    if (o.ff2) f.frequency.exponentialRampToValueAtTime(o.ff2, end); if (o.q) f.Q.value = o.q;
-    node.connect(f); node = f;
-  }
-  const g = AC.createGain(), v = o.v || 0.2;
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + a);
-  if (hold) g.gain.setValueAtTime(v, t0 + a + hold);
-  g.gain.exponentialRampToValueAtTime(0.0001, end);
-  node.connect(g); g.connect(OUT || sfxIn);
-  if (o.noise) src.start(t0, Math.random() * 1.5); else src.start(t0);
-  src.stop(end + 0.05);
-}
-const tone = (f, d, type, v, f2, at) => syn({ f, d, type, v, f2, at });
-const noise = (d, v, ff, filt, at, q, ff2) => syn({ noise: 1, d, v, ff, filt: filt || 'lowpass', at, q, ff2 });
-function thump(f, d, v, at) {   // a body blow or a footfall, with an overtone so small phone speakers still hear it
-  syn({ f: f * 2.4, f2: f, glide: 0.05, d, type: 'sine', v, at });
-  syn({ f: f * 5, f2: f * 2.2, glide: 0.04, d: d * 0.6, type: 'triangle', v: v * 0.35, at });
-}
-const pluck = (f, d, v, at) => syn({ f, d, type: 'sawtooth', v, at, filt: 'lowpass', ff: f * 14, ff2: f * 1.2, q: 5 });   // a bowstring
-function ring(f, d, v, at) { [1, 2.76, 5.4, 8.93].forEach((r, k) => syn({ f: f * r, d: d / (1 + k * 0.7), type: 'sine', v: v / (1 + k * 0.8), at })); }   // struck metal
-function clicks(n, spread, v, ff, at) { for (let i = 0; i < n; i++) noise(0.01 + Math.random() * 0.02, v * (0.55 + Math.random() * 0.45), ff * (0.8 + Math.random() * 0.5), 'bandpass', (at || 0) + Math.random() * spread, 7); }
-function bubbles(n, f, spread, v, at) { for (let i = 0; i < n; i++) { const ff = f * (0.7 + Math.random() * 0.7); syn({ f: ff, f2: ff * 1.9, d: 0.05, type: 'sine', v, at: (at || 0) + Math.random() * spread }); } }
-function rocks(n, spread, v, at) { for (let i = 0; i < n; i++) { const k = Math.random(); noise(0.05 + k * 0.12, v * (0.5 + k * 0.5), 250 + Math.random() * 700, 'lowpass', (at || 0) + Math.random() * spread); } }
-const whoosh = (lo, hi, d, v, at) => syn({ noise: 1, d, v, filt: 'bandpass', ff: lo, ff2: hi, q: 1.6, a: d * 0.35, at });
-
 function where(x, y) {   // stereo position and loudness of a map cell, heard from the party
   const c = G.cam, dx = Math.cos(c.a), dy = Math.sin(c.a), rx = x + 0.5 - c.x, ry = y + 0.5 - c.y, dist = Math.hypot(rx, ry) || 1;
   const side = (rx * -dy + ry * dx) / dist, behind = (rx * dx + ry * dy) / dist < -0.3;
-  return { pan: side * 0.8, vol: Math.min(1, 1.7 / (0.7 + dist)) * (behind ? 0.75 : 1), wet: Math.min(0.7, 0.16 + dist * 0.07), dist };
+  return { pan: side * 0.8, vol: Math.min(1, 1.7 / (0.7 + dist)) * (behind ? 0.75 : 1), wet: Math.min(0.6, 0.1 + dist * 0.06), dist };
 }
 function sfx(n, at) {
   if (!AC || muted) return;
   const prev = OUT;
   if (at && G && G.cam) {
     const p = where(at.x, at.y); if (p.dist > 11) return;
-    const b = OUT = bus(p.pan, p.vol, p.wet); setTimeout(() => b.disconnect(), 5000);
+    const b = OUT = bus(p.pan, p.vol, p.wet); setTimeout(() => b.disconnect(), 6000);
   }
   try { play(n, at); } catch (e) { /* a sound never stops the game */ } finally { OUT = prev; }
 }
+const HERO_VOICE = [['f', 0.96], ['m', 1.0], ['f', 1.1], ['m', 0.86]];   // Brynja, Oswin, Sylka, Alder
 function play(n, m) {
-  const r = 0.92 + Math.random() * 0.16;   // a little variety every time
-  if (m && m.type && (n === 'mhurt' || n === 'mdie' || n === 'mspot' || n === 'mattack' || n === 'mshoot' || n === 'mmove')) { voice(m.type, n.slice(1), r); return; }
-  if (n.startsWith('ouch')) { const f = [250, 150, 270, 130][+n[4]] * r; syn({ f, f2: f * 0.72, d: 0.16, type: 'sawtooth', v: 0.14, filt: 'lowpass', ff: 1100, q: 2, vib: 9, vibF: 22 }); return; }
+  if (m && m.type && /^m(hurt|die|spot|attack|shoot|move)$/.test(n)) { voice(m.type, n.slice(1)); return; }
+  if (n.startsWith('ouch')) { const [s, r] = HERO_VOICE[+n[4]]; clip('ouch_' + s, { v: 0.5, rate: r }); return; }
+  if (n.startsWith('fall')) { const [s, r] = HERO_VOICE[+n[4]]; clip('fall_' + s, { v: 0.7, rate: r }); clip('thud', { v: 0.7, rate: 0.8, at: 0.25 }); return; }
   switch (n) {
-    // moving about
-    case 'step': { const f = (G && G.steps % 2 ? 62 : 54) * r; thump(f, 0.09, 0.28); noise(0.07, 0.12, 380 * r, 'lowpass'); noise(0.06, 0.07, 900 * r, 'bandpass', 0.01, 1.5); noise(0.03, 0.05, 2400, 'bandpass', 0.02, 3); break; }
-    case 'turn': whoosh(500, 1300, 0.14, 0.09); break;
-    case 'bump': thump(52, 0.18, 0.3); noise(0.12, 0.12, 220); break;
-    case 'stairs': [0, 0.22, 0.44, 0.66, 0.88].forEach((at, k) => { thump(58 - k * 3, 0.1, 0.2 - k * 0.03, at); noise(0.06, 0.07 - k * 0.01, 360, 'lowpass', at); }); break;
-    // the party's attacks
-    case 'swing_sword': whoosh(700, 3200, 0.17, 0.22); break;
-    case 'swing_mace': whoosh(350, 1500, 0.22, 0.26); break;
-    case 'hit_sword': whoosh(900, 3600, 0.1, 0.09); thump(95, 0.12, 0.24, 0.03); noise(0.08, 0.16, 1500, 'bandpass', 0.03, 2); ring(1450 * r, 0.12, 0.03, 0.03); break;
-    case 'hit_mace': whoosh(400, 1400, 0.12, 0.1); thump(70, 0.2, 0.32, 0.04); noise(0.12, 0.2, 700, 'lowpass', 0.04); clicks(3, 0.05, 0.08, 1300, 0.05); break;
-    case 'clank': ring(520 * r, 0.3, 0.06, 0.04); break;   // the blow lands on armour or stone skin
-    case 'bow': pluck(170 * r, 0.28, 0.2); whoosh(2000, 6000, 0.18, 0.1, 0.02); break;
-    case 'bow_aimed': syn({ f: 90, f2: 140, d: 0.25, type: 'sawtooth', v: 0.03, filt: 'bandpass', ff: 900, q: 6 }); pluck(150, 0.35, 0.16, 0.24); whoosh(2500, 7000, 0.2, 0.08, 0.26); break;
-    case 'arrowhit': noise(0.05, 0.35, 1800, 'bandpass', 0, 3); thump(110, 0.1, 0.22); break;
-    case 'zap': syn({ f: 1500, f2: 400, d: 0.18, type: 'square', v: 0.05, filt: 'lowpass', ff: 4000 }); noise(0.16, 0.06, 5000, 'highpass'); syn({ f: 2400, f2: 3600, d: 0.12, type: 'sine', v: 0.04, at: 0.02 }); break;
-    case 'zaphit': noise(0.12, 0.12, 4000, 'highpass'); syn({ f: 900, f2: 200, d: 0.15, type: 'square', v: 0.05, filt: 'lowpass', ff: 2500 }); break;
-    case 'firebolt': whoosh(250, 2600, 0.35, 0.26); syn({ f: 80, f2: 160, d: 0.35, type: 'sawtooth', v: 0.06, filt: 'lowpass', ff: 600 }); clicks(6, 0.3, 0.04, 3000); break;
-    case 'fire': noise(0.6, 0.35, 1400, 'lowpass', 0, 1, 180); thump(45, 0.4, 0.3); clicks(10, 0.5, 0.05, 2600, 0.05); break;
-    case 'guard': ring(330, 0.5, 0.08); thump(80, 0.14, 0.2); break;
-    case 'heal': [523, 659, 784, 1046].forEach((f, i) => syn({ f, d: 0.5, type: 'sine', v: 0.035, at: i * 0.07, vib: 4, vibF: 5 })); noise(0.5, 0.02, 6000, 'highpass', 0.05); break;
-    // the party gets hurt
-    case 'hurt': thump(85 * r, 0.14, 0.3); noise(0.1, 0.2, 900, 'lowpass'); break;
-    case 'block': ring(600 * r, 0.22, 0.05); break;   // armour turns part of a blow
-    case 'shield': ring(300 * r, 0.45, 0.09); thump(70, 0.12, 0.2); break;
-    case 'fall': thump(50, 0.4, 0.35); syn({ f: 220, f2: 70, d: 0.9, type: 'triangle', v: 0.1 }); break;
-    case 'heartbeat': thump(46, 0.11, 0.14); thump(42, 0.1, 0.1, 0.17); break;
-    // the world
-    case 'door': syn({ f: 85 * r, f2: 125, d: 0.65, type: 'sawtooth', v: 0.05, filt: 'bandpass', ff: 650, q: 9, vib: 10, vibF: 13, a: 0.08 }); noise(0.6, 0.12, 260, 'lowpass', 0.05); thump(48, 0.25, 0.22, 0.62); break;
-    case 'gate': for (let i = 0; i < 9; i++) ring((900 + Math.random() * 500), 0.08, 0.025, i * 0.07 + Math.random() * 0.03); noise(0.8, 0.14, 180, 'lowpass', 0, 2); thump(55, 0.3, 0.25, 0.75); break;
-    case 'lever': thump(90, 0.1, 0.22); ring(800, 0.08, 0.04); noise(0.05, 0.1, 1500, 'bandpass', 0.07, 4); thump(70, 0.12, 0.2, 0.1); break;
-    case 'unlock': ring(1800, 0.09, 0.03); ring(2300, 0.09, 0.025, 0.06); clicks(2, 0.04, 0.12, 2200, 0.14); thump(120, 0.06, 0.15, 0.2); break;
-    case 'crumble': rocks(16, 1.0, 0.3); noise(1.2, 0.25, 160, 'lowpass', 0, 2); thump(40, 0.6, 0.3); break;
-    case 'fountain': bubbles(8, 700, 0.35, 0.05); noise(0.6, 0.08, 1800, 'bandpass', 0, 1.5); [523, 659, 784, 1046].forEach((f, i) => syn({ f, d: 0.6, type: 'sine', v: 0.05, at: 0.2 + i * 0.08 })); break;
-    case 'magic': [392, 523, 659, 784, 1046].forEach((f, i) => syn({ f, d: 0.6, type: 'sine', v: 0.06, at: i * 0.09, vib: 5, vibF: 6 })); noise(0.8, 0.03, 7000, 'highpass', 0.1); break;
-    case 'summon': whoosh(200, 2000, 0.6, 0.2); syn({ f: 60, f2: 120, d: 0.6, type: 'sawtooth', v: 0.08, filt: 'lowpass', ff: 500 }); clicks(12, 0.6, 0.05, 2800); break;
-    // things in the bag
-    case 'pickup': noise(0.06, 0.09, 900, 'bandpass', 0, 2); syn({ f: 880, d: 0.1, type: 'triangle', v: 0.06, at: 0.04 }); syn({ f: 1320, d: 0.16, type: 'triangle', v: 0.05, at: 0.1 }); break;
-    case 'pickup_gear': noise(0.06, 0.09, 900, 'bandpass', 0, 2); ring(700 * r, 0.25, 0.05, 0.03); break;
-    case 'coin': for (let i = 0; i < 5; i++) ring(2200 + Math.random() * 900, 0.12, 0.025, i * 0.045 + Math.random() * 0.02); break;
-    case 'drink': for (let i = 0; i < 4; i++) syn({ f: 260 - i * 25, f2: 520 - i * 40, d: 0.07, type: 'sine', v: 0.08, at: i * 0.11 }); break;
-    case 'eat': clicks(6, 0.08, 0.35, 1800); clicks(6, 0.08, 0.3, 1600, 0.2); break;
-    case 'equip': ring(500 * r, 0.18, 0.05); noise(0.12, 0.08, 1200, 'bandpass', 0.02, 2); thump(110, 0.06, 0.12, 0.03); break;
-    case 'equip_weapon': syn({ noise: 1, d: 0.3, v: 0.07, filt: 'bandpass', ff: 3000, ff2: 6500, q: 4, a: 0.05 }); ring(1700, 0.4, 0.03, 0.2); break;
-    // menus
-    case 'open': noise(0.08, 0.12, 700, 'bandpass', 0, 1.5); syn({ f: 520, d: 0.06, type: 'triangle', v: 0.07, at: 0.02 }); break;
-    case 'close': noise(0.07, 0.1, 500, 'bandpass', 0, 1.5); syn({ f: 390, d: 0.06, type: 'triangle', v: 0.06, at: 0.02 }); break;
-    case 'tick': syn({ f: 1200, d: 0.04, type: 'triangle', v: 0.08 }); break;
-    // big moments
-    case 'levelup': [523, 659, 784, 1046, 1318].forEach((f, i) => { syn({ f, d: 0.35, type: 'square', v: 0.04, at: i * 0.09, filt: 'lowpass', ff: 3000 }); syn({ f: f * 2, d: 0.3, type: 'sine', v: 0.03, at: i * 0.09 }); }); break;
-    case 'lose': [110, 130.8, 164.8].forEach((f, i) => syn({ f, f2: f * 0.94, d: 2.4, type: 'sawtooth', v: 0.05, a: 0.3, at: i * 0.15, filt: 'lowpass', ff: 600, ff2: 200 })); break;
-    case 'win': [[523, 659, 784], [587, 740, 880], [659, 831, 988, 1318]].forEach((ch, k) => ch.forEach(f => syn({ f, d: k === 2 ? 1.6 : 0.4, type: 'triangle', v: 0.05, at: k * 0.32, vib: k === 2 ? 5 : 0, vibF: 5 }))); break;
-    case 'drip': { const f = 1400 + Math.random() * 1200; syn({ f, f2: f * 0.55, glide: 0.04, d: 0.08, type: 'sine', v: 0.08 }); if (Math.random() < 0.4) syn({ f: f * 1.3, f2: f * 0.7, glide: 0.03, d: 0.05, type: 'sine', v: 0.02, at: 0.12 }); break; }
-    case 'rumble': noise(2.6, 0.16, 90, 'lowpass', 0, 1); break;
-    case 'crackle': clicks(10, 0.8, 0.09, 2600); noise(0.8, 0.04, 500, 'lowpass'); break;
+    case 'step': clip('step', { v: 0.4 }); break;
+    case 'turn': clip('turn', { v: 0.3 }); break;
+    case 'bump': clip('bump', { v: 0.6 }); break;
+    case 'stairs': [0, 0.28, 0.56, 0.84].forEach((at, k) => clip('step', { v: 0.45 - k * 0.08, at })); break;
+    case 'swing_sword': clip('swing_sword', { v: 0.7 }); break;
+    case 'swing_mace': clip('swing_mace', { v: 0.8 }); break;
+    case 'hit_sword': clip('swing_sword', { v: 0.45 }); clip('hit_sword', { v: 0.75, at: 0.04 }); clip('thud', { v: 0.5, at: 0.05 }); break;
+    case 'hit_mace': clip('swing_mace', { v: 0.45 }); clip('hit_mace', { v: 0.9, at: 0.05 }); break;
+    case 'clank': clip('clank', { v: 0.35, at: 0.05 }); break;
+    case 'bow': clip('bow', { v: 0.9 }); break;
+    case 'bow_aimed': clip('draw', { v: 0.6 }); clip('bow', { v: 1, at: 0.4 }); break;
+    case 'arrowhit': clip('arrowhit', { v: 0.8 }); break;
+    case 'zap': clip('zap', { v: 0.55 }); break;
+    case 'zaphit': clip('zaphit', { v: 0.6 }); break;
+    case 'firebolt': clip('firebolt', { v: 0.8 }); break;
+    case 'fire': clip('fire', { v: 0.85 }); break;
+    case 'guard': clip('guard', { v: 0.8 }); break;
+    case 'heal': clip('heal', { v: 0.55 }); break;
+    case 'hurt': clip('thud', { v: 0.8 }); break;
+    case 'block': clip('block', { v: 0.35 }); break;
+    case 'shield': clip('shield', { v: 0.75 }); break;
+    case 'heartbeat': clip('heartbeat', { v: 0.6, vary: 0 }); break;
+    case 'door': clip('door', { v: 0.9 }); break;
+    case 'gate': clip('gate', { v: 0.8 }); clip('gate_end', { v: 0.55, at: 1.4 }); break;
+    case 'lever': clip('lever', { v: 0.8 }); break;
+    case 'unlock': clip('unlock', { v: 0.8 }); break;
+    case 'crumble': clip('crumble', { v: 1 }); break;
+    case 'fountain': clip('splash', { v: 0.7 }); clip('heal', { v: 0.45, at: 0.3 }); break;
+    case 'magic': clip('magic', { v: 0.8 }); break;
+    case 'summon': clip('summon', { v: 0.9 }); break;
+    case 'pickup': clip('pickup', { v: 0.55 }); break;
+    case 'pickup_gear': clip('pickup_gear', { v: 0.6 }); break;
+    case 'coin': clip('coin', { v: 0.7 }); break;
+    case 'drink': clip('uncork', { v: 0.6 }); clip('swallow', { v: 0.8, at: 0.45 }); break;
+    case 'eat': clip('eat', { v: 0.7 }); clip('eat', { v: 0.6, at: 0.3 }); break;
+    case 'equip': clip('equip', { v: 0.6 }); break;
+    case 'equip_weapon': clip('equip_weapon', { v: 0.6 }); break;
+    case 'open_bag': clip('open_bag', { v: 0.45 }); break;
+    case 'open_page': clip('open_page', { v: 0.45 }); break;
+    case 'open_map': clip('open_map', { v: 0.45 }); break;
+    case 'close': clip('close', { v: 0.4 }); break;
+    case 'tick': clip('tick', { v: 0.35 }); break;
+    case 'levelup': clip('levelup', { v: 0.7 }); clip('bell', { v: 0.35, at: 0.1 }); break;
+    case 'lose': clip('gong', { v: 0.8 }); clip('lose', { v: 0.7, at: 0.4 }); break;
+    case 'win': clip('bell', { v: 0.6 }); clip('win', { v: 0.8, at: 0.2 }); break;
+    case 'drip': clip('drip', { v: 0.35 }); break;
+    case 'rumble': clip('rumble', { v: 0.35, rate: 0.8 }); break;
   }
 }
 // What each monster sounds like: spot (it notices you), hurt, die, attack, shoot and move (footfalls, nearby only).
-function voice(type, k, r) {
-  const growl = (f, d, v, at, cut) => syn({ f: f * r, f2: f * r * 0.72, d, type: 'sawtooth', v, at, filt: 'lowpass', ff: cut || 900, q: 3, vib: f * 0.08, vibF: 11 });
-  switch (type) {
-    case 'rat':
-      if (k === 'move') { clicks(4, 0.2, 0.12, 4200); break; }
-      if (k === 'die') { syn({ f: 2600 * r, f2: 800, d: 0.3, type: 'triangle', v: 0.07, vib: 200, vibF: 30 }); break; }
-      [0, 0.08].forEach(at => syn({ f: 2100 * r, f2: 2900 * r, d: 0.06, type: 'triangle', v: 0.07, at, vib: 220, vibF: 38 }));
-      if (k === 'attack') noise(0.04, 0.12, 2600, 'bandpass', 0.05, 3);
-      break;
-    case 'slime':
-      if (k === 'move') { syn({ noise: 1, d: 0.16, v: 0.1, filt: 'lowpass', ff: 300, ff2: 1100, q: 4 }); break; }
-      if (k === 'die') { bubbles(8, 400, 0.6, 0.06); syn({ noise: 1, d: 0.7, v: 0.16, filt: 'lowpass', ff: 1300, ff2: 140, q: 3 }); break; }
-      if (k === 'attack') { syn({ noise: 1, d: 0.25, v: 0.3, filt: 'lowpass', ff: 1400, ff2: 250, q: 3 }); thump(60, 0.15, 0.2); bubbles(3, 500, 0.1, 0.06); break; }
-      bubbles(k === 'spot' ? 4 : 3, 380, 0.25, 0.06); syn({ noise: 1, d: 0.14, v: 0.1, filt: 'lowpass', ff: 400, ff2: 1200, q: 5 });
-      break;
-    case 'orc':
-      if (k === 'move') { thump(70, 0.09, 0.08); break; }
-      if (k === 'spot') { growl(150, 0.5, 0.13, 0, 1200); noise(0.4, 0.04, 600, 'bandpass', 0, 1); break; }
-      if (k === 'die') { growl(135, 0.8, 0.12, 0, 800); thump(50, 0.3, 0.25, 0.5); break; }
-      growl(k === 'hurt' ? 140 : 120, 0.2, 0.2, 0, 1400); noise(0.14, 0.07, 500, 'bandpass', 0, 1);
-      if (k === 'attack') whoosh(500, 1900, 0.18, 0.1, 0.05);
-      break;
-    case 'skeleton':
-      if (k === 'move') { clicks(3, 0.15, 0.2, 2100); break; }
-      if (k === 'shoot') { pluck(190 * r, 0.25, 0.12); whoosh(2200, 6000, 0.16, 0.05, 0.02); break; }
-      if (k === 'die') { clicks(24, 0.7, 0.12, 1900); thump(80, 0.12, 0.15, 0.1); clicks(8, 0.4, 0.08, 900, 0.3); break; }
-      if (k === 'spot') { clicks(10, 0.3, 0.25, 2300); syn({ f: 330, f2: 300, d: 0.5, type: 'sine', v: 0.05, vib: 6, vibF: 5 }); break; }
-      clicks(8, 0.14, 0.35, 2000); thump(120, 0.06, 0.12); if (k === 'attack') whoosh(600, 2200, 0.16, 0.16);
-      break;
-    case 'spider':
-      if (k === 'move') { clicks(6, 0.22, 0.09, 6000); break; }
-      if (k === 'die') { syn({ noise: 1, d: 0.6, v: 0.16, filt: 'bandpass', ff: 5000, ff2: 1400, q: 2 }); clicks(10, 0.5, 0.06, 4000); break; }
-      syn({ noise: 1, d: k === 'spot' ? 0.45 : 0.2, v: 0.08, filt: 'highpass', ff: 3500, a: 0.04 }); clicks(8, 0.3, 0.05, 5200);
-      if (k === 'attack') noise(0.04, 0.14, 2500, 'bandpass', 0.06, 3);
-      break;
-    case 'golem': case 'magma': {
-      const hot = type === 'magma';
-      if (k === 'move') { thump(40, 0.25, 0.2); noise(0.2, 0.1, 150, 'lowpass'); if (hot) clicks(4, 0.3, 0.025, 3000); break; }
-      if (k === 'die') { rocks(18, 1.1, 0.3); noise(1.3, 0.2, 140, 'lowpass', 0, 2); thump(38, 0.7, 0.3); if (hot) syn({ noise: 1, d: 1.4, v: 0.07, filt: 'highpass', ff: 3000, a: 0.2 }); break; }
-      if (k === 'spot') { noise(0.9, 0.22, 200, 'lowpass', 0, 2); syn({ f: 45, d: 0.9, type: 'sine', v: 0.14, vib: 3, vibF: 6, a: 0.1 }); if (hot) { syn({ noise: 1, d: 0.8, v: 0.05, filt: 'highpass', ff: 4000, a: 0.1 }); clicks(10, 0.9, 0.05, 3000); } break; }
-      if (k === 'attack') { thump(42, 0.35, 0.35); noise(0.4, 0.28, 400, 'lowpass', 0, 1, 100); if (hot) syn({ noise: 1, d: 0.5, v: 0.08, filt: 'highpass', ff: 3500 }); break; }
-      noise(0.1, 0.3, 900, 'bandpass', 0, 2); thump(60, 0.2, 0.2); rocks(3, 0.15, 0.2, 0.03); if (hot) syn({ noise: 1, d: 0.4, v: 0.06, filt: 'highpass', ff: 3500 });
-      break;
-    }
-    case 'mimic':
-      if (k === 'move') { thump(80, 0.08, 0.12); clicks(2, 0.06, 0.05, 1500); break; }
-      if (k === 'die') { clicks(16, 0.45, 0.3, 1400); syn({ f: 120, f2: 60, d: 0.5, type: 'sawtooth', v: 0.05, filt: 'bandpass', ff: 700, q: 8 }); for (let i = 0; i < 4; i++) ring(2300 + Math.random() * 800, 0.1, 0.02, 0.3 + i * 0.05); break; }
-      if (k === 'spot') syn({ f: 70, f2: 115, d: 0.45, type: 'sawtooth', v: 0.06, filt: 'bandpass', ff: 700, q: 9, vib: 12, vibF: 11 });
-      [k === 'spot' ? 0.45 : 0, k === 'spot' ? 0.62 : 0.16].forEach(at => { noise(0.05, 0.2, 1200, 'bandpass', at, 3); thump(95, 0.09, 0.2, at); });
-      break;
-    case 'drake':
-      if (k === 'move') { thump(48, 0.22, 0.2); break; }
-      if (k === 'shoot') { bubbles(5, 300, 0.15, 0.06); syn({ noise: 1, d: 0.35, v: 0.12, filt: 'highpass', ff: 1800, ff2: 6000, a: 0.05 }); break; }
-      if (k === 'die') { growl(95, 1.6, 0.16, 0, 1100); noise(1.5, 0.12, 700, 'bandpass', 0, 1, 200); thump(38, 0.6, 0.3, 1.2); break; }
-      if (k === 'attack') { noise(0.05, 0.22, 2000, 'bandpass', 0, 3); thump(60, 0.15, 0.25); growl(100, 0.3, 0.1, 0.02); break; }
-      growl(k === 'spot' ? 95 : 110, k === 'spot' ? 1.1 : 0.4, 0.16, 0, 1400); syn({ noise: 1, d: k === 'spot' ? 1 : 0.35, v: 0.12, filt: 'bandpass', ff: 700, ff2: 300, q: 1, a: 0.08 });
-      break;
-    case 'imp':
-      if (k === 'move') { noise(0.06, 0.06, 500, 'lowpass'); noise(0.06, 0.05, 500, 'lowpass', 0.1); break; }
-      if (k === 'die') { syn({ f: 1400 * r, f2: 300, d: 0.4, type: 'triangle', v: 0.07, vib: 60, vibF: 20 }); noise(0.3, 0.12, 1500, 'lowpass', 0.05, 1, 300); break; }
-      if (k === 'hurt') { syn({ f: 1300 * r, f2: 900, d: 0.14, type: 'triangle', v: 0.14, vib: 40, vibF: 25 }); break; }
-      [0, 0.09, 0.18, 0.27].slice(0, k === 'spot' ? 4 : 2).forEach((at, i) => syn({ f: (i % 2 ? 950 : 800) * r, f2: (i % 2 ? 850 : 720) * r, d: 0.06, type: 'triangle', v: 0.06, at, vib: 30, vibF: 25 }));
-      if (k === 'attack') noise(0.08, 0.1, 3000, 'bandpass', 0.05, 2);
-      break;
-    case 'vampire':
-      if (k === 'move') { whoosh(300, 900, 0.3, 0.05); break; }
-      if (k === 'shoot') { whoosh(300, 1600, 0.4, 0.16); syn({ f: 220, f2: 110, d: 0.4, type: 'sine', v: 0.07, vib: 30, vibF: 18 }); break; }
-      if (k === 'spot') {   // a low laugh, then a sting
-        [0, 0.22, 0.44].forEach(at => growl(88, 0.14, 0.12, at, 650));
-        [55, 65.4, 82.4, 110].forEach((f, i) => syn({ f, d: 2.6, type: 'sawtooth', v: 0.045, a: 0.4, at: 0.5 + i * 0.05, filt: 'lowpass', ff: 500, ff2: 220 }));
-        break;
-      }
-      if (k === 'die') { syn({ f: 420, f2: 60, d: 1.5, type: 'sawtooth', v: 0.09, filt: 'lowpass', ff: 2200, ff2: 300, vib: 20, vibF: 9 }); syn({ noise: 1, d: 1.6, v: 0.12, filt: 'highpass', ff: 2200, ff2: 500, a: 0.2, at: 0.2 }); break; }
-      if (k === 'attack') { whoosh(400, 1300, 0.25, 0.2); noise(0.05, 0.3, 2200, 'bandpass', 0.18, 3); growl(110, 0.2, 0.1, 0.05, 900); break; }
-      syn({ noise: 1, d: 0.3, v: 0.12, filt: 'highpass', ff: 3000, ff2: 1500 }); growl(100, 0.2, 0.08, 0.05, 700);
-      break;
-    default: if (k !== 'move') growl(200, 0.2, 0.1);
-  }
+// Monsters without a clip of their own borrow one, pitched to suit: the magma golem is a deeper, burning moss golem.
+const MON_SOUND = {
+  orc: { move: ['golem_move', 1.3, 0.25] },
+  skeleton: { attack: ['skeleton_hurt', 1, 0.8, 'swing_sword'], shoot: ['bow', 1.05, 0.8] },
+  golem: { attack: ['golem_attack', 1, 0.9, 'hit_mace'] },
+  magma: { spot: ['golem_spot', 0.85], hurt: ['golem_hurt', 0.85], attack: ['golem_attack', 0.85, 0.9, 'fire'], die: ['golem_die', 0.85, 1, 'fire'], move: ['golem_move', 0.9] },
+  mimic: { move: ['mimic_hurt', 1.2, 0.3] },
+  drake: { move: ['golem_move', 0.8, 0.4] },
+  vampire: { spot: ['vampire_spot', 1, 0.9, 'gong'], die: ['vampire_die', 1, 1, 'summon'] },
+};
+function voice(type, k) {
+  const alt = MON_SOUND[type] && MON_SOUND[type][k];
+  if (alt) { const [name, rate, v, extra] = alt; clip(name, { rate, v: (v || 0.8) * (k === 'move' ? 0.5 : 1) }); if (extra) clip(extra, { v: 0.45, at: 0.15 }); return; }
+  const name = type + '_' + k;
+  if (SFX[name]) clip(name, { v: k === 'move' ? 0.35 : 0.8 });
+  else if (k === 'attack' && SFX[type + '_spot']) clip(type + '_spot', { v: 0.8, rate: 1.1 });
 }
-// Each floor has its own air: a low drone, wind in the passages, and now and then a drip, a crackle, a far rumble
-// or something moving out of sight.
+// Each floor has its own air: a dungeon ambience bed (deeper further down), water dripping on the upper floors and
+// brazier fire in the Sanctum, plus now and then a drip, a far rumble or something moving out of sight.
 const AMB = [
-  { drone: [55, 82.4], cut: 230, wind: 520, windV: 0.045, drip: 0.6, crackle: 0 },
-  { drone: [49, 73.4], cut: 190, wind: 330, windV: 0.07, drip: 0.35, crackle: 0 },
-  { drone: [41.2, 49, 61.7], cut: 260, wind: 260, windV: 0.045, drip: 0.1, crackle: 0.45 },
+  { rate: 1, drips: 0.5, fire: 0, drip: 0.6 },
+  { rate: 0.88, drips: 0.35, fire: 0, drip: 0.4 },
+  { rate: 0.76, drips: 0, fire: 0.45, drip: 0.1 },
 ];
 let amb = null, ambNext = 2, beatNext = 0;
-function ambience(floor) {
+function ambience(floor, retry) {
   if (!AC) return;
   const P = AMB[Math.min(floor || 0, AMB.length - 1)], t = AC.currentTime;
-  if (amb && amb.P === P) return;
-  if (amb) { const old = amb; old.g.gain.setTargetAtTime(0.0001, t, 0.7); setTimeout(() => old.nodes.forEach(n => { try { n.stop(); } catch (e) { /* stopped */ } }), 5000); }
+  if (amb && amb.P === P && !retry) return;
+  if (amb) { const old = amb; old.g.gain.setTargetAtTime(0.0001, t, 0.6); setTimeout(() => old.nodes.forEach(n => { try { n.stop(); } catch (e) { /* stopped */ } }), 4000); }
   const g = AC.createGain(), nodes = [];
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 2.5); g.connect(master);
-  const lfo = (hz, depth, param) => { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.value = hz; og.gain.value = depth; o.connect(og); og.connect(param); o.start(); nodes.push(o); };
-  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = P.cut; lp.Q.value = 2;
-  const dg = AC.createGain(); dg.gain.value = 0.05; lp.connect(dg); dg.connect(g);
-  P.drone.forEach(f => [0, 0.35].forEach(det => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f + det; o.connect(lp); o.start(); nodes.push(o); }));
-  lfo(0.05, P.cut * 0.35, lp.frequency);
-  const ns = AC.createBufferSource(); ns.buffer = noiseBuffer(); ns.loop = true;
-  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = P.wind; bp.Q.value = 0.9;
-  const wg = AC.createGain(); wg.gain.value = P.windV; ns.connect(bp); bp.connect(wg); wg.connect(g); ns.start(); nodes.push(ns);
-  const ws = AC.createGain(); ws.gain.value = 0.08; wg.connect(ws); ws.connect(verbIn);   // the wind sounds far off
-  lfo(0.07, P.windV * 0.8, wg.gain); lfo(0.031, P.wind * 0.4, bp.frequency);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 2); g.connect(master);
+  const loop = (name, v, rate) => {
+    const b = SFX[name] && SFX[name][0]; if (!b || !v) return;
+    const s = AC.createBufferSource(), sg = AC.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.03; s.loopEnd = b.duration - 0.03;
+    s.playbackRate.value = rate || 1; sg.gain.value = v; s.connect(sg); sg.connect(g); s.start(t, Math.random() * b.duration * 0.8); nodes.push(s);
+  };
+  loop('amb_dungeon', 0.55, P.rate); loop('amb_drips', P.drips); loop('amb_fire', P.fire);
   amb = { g, nodes, P };
 }
 function audioTick(dt) {
-  if (!AC || muted || !amb || !G || G.mode !== 'play') return;
+  if (!AC || muted || !G || G.mode !== 'play') return;
+  if (!amb || amb.floor !== G.floor) { ambience(G.floor); if (amb) amb.floor = G.floor; }
   if ((ambNext -= dt) <= 0) {
-    const P = amb.P, x = Math.random(); ambNext = 1.8 + Math.random() * 4.5;
+    const P = amb.P, x = Math.random(); ambNext = 2 + Math.random() * 5;
     const spot = { x: G.st.x + (Math.random() - 0.5) * 8, y: G.st.y + (Math.random() - 0.5) * 8 };
     if (x < P.drip) sfx('drip', spot);
-    else if (x < P.drip + P.crackle) sfx('crackle', spot);
     else if (x < 0.85) {   // something moving out of sight
       const far = G.st.monsters.filter(m => !m.dead && !m.awake && !MONSTERS[m.type].mimic && !MONSTERS[m.type].boss && Math.hypot(m.x - G.st.x, m.y - G.st.y) > 4);
       if (far.length) sfx('mspot', far[rnd(0, far.length - 1)]);
     } else sfx('rumble', spot);
   }
   const low = Math.min(...G.heroes.filter(h => h.hp > 0).map(h => h.hp / h.maxHp), 1);
-  if (low < 0.25 && (beatNext -= dt) <= 0) { beatNext = 0.75 + low * 1.2; sfx('heartbeat'); }
+  if (low < 0.25 && (beatNext -= dt) <= 0) { beatNext = 0.8 + low * 1.4; sfx('heartbeat'); }
 }
 
 // ---------------------------------------------------------------- input
@@ -1349,7 +1259,7 @@ function bindPad() {
     const u = b.dataset.ui; if (u === 'bag') openBag(); else if (u === 'map') openMap(); else interact();
   }));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.sheet').classList.remove('open'); renderFloorItems(); sfx('close'); }));
-  document.querySelectorAll('[data-hstep]').forEach(b => b.addEventListener('click', () => { heroSel = (heroSel + +b.dataset.hstep + 4) % 4; slotSel = 'weapon'; renderHero(); sfx('tick'); }));
+  document.querySelectorAll('[data-hstep]').forEach(b => b.addEventListener('click', () => { heroSel = (heroSel + +b.dataset.hstep + 4) % 4; slotSel = 'weapon'; renderHero(); sfx('open_page'); }));
   // swipe and tap on the view
   const vw = $('viewwrap'); let start = null;
   vw.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; start = { x: e.clientX, y: e.clientY, t: performance.now() }; audioStart(); });
