@@ -85,6 +85,7 @@ const ASSET_NAMES = ['stone', 'moss', 'crypt', 'bones', 'ember', 'obsidian', 'fl
 const itex = it => TEX[ITEMS[it] && ITEMS[it].gear ? 'g_' + it : it];
 const icon = it => (itex(it) || {}).url;
 
+const BUILD = 'dev';   // the site build stamps the commit here, so a new version never mixes with cached files
 function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function texFromCanvas(c, url) {
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
@@ -107,12 +108,12 @@ function placeholder(name) {
 }
 async function loadAssets() {
   await Promise.all(ASSET_NAMES.map(async n => {
-    const im = await loadImg(`assets/${n}.png`);
+    const im = await loadImg(`assets/${n}.png?v=${BUILD}`);
     if (!im && /_[sbc]$|^pf_/.test(n)) return;
     let c;
     if (im) { c = canvasOf(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); }
     else c = placeholder(n);
-    TEX[n] = texFromCanvas(c, im ? `assets/${n}.png` : null);
+    TEX[n] = texFromCanvas(c, im ? `assets/${n}.png?v=${BUILD}` : null);
   }));
   makeGate(); makeFx();
   for (const k of Object.keys(MONSTERS)) if (TEX[k + '_s']) {   // mirrored side view, for monsters walking to the left

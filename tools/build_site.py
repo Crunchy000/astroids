@@ -9,6 +9,8 @@ unchanged, apart from one "Docs" link in the gallery's menu. The READMEs become 
 rewritten so they work on the site (links to code point at the repository instead).
 """
 import argparse
+import os
+import time
 import html
 import posixpath
 import re
@@ -149,7 +151,7 @@ game, the write-ups of how the agents are trained, and videos of the matches.</p
 <div class="cards">{cards}
 <a class="card" href="../videos.html"><b>Match videos</b>Trained teams against the bots and each other, 1280×720.</a>
 <a class="card" href="../planetwars/play/"><b>Play Planet Wars against our entry</b>In the browser, with the planner and its value network running locally.</a>
-<a class="card" href="../crawler/"><b>Lanternfall</b>A first-person, step-and-turn dungeon crawler with pixel art painted on a Colab GPU. Made for phones.</a>
+<a class="card" href="../crawler/"><b>Lanternfall</b>A first-person, step-and-turn dungeon crawler with blocky heroes and monsters, wood-to-crystal gear and character profiles. Made for phones.</a>
 </div>
 <h2>Planet Wars: our model against their greedy agent</h2>
 <figure>
@@ -186,6 +188,11 @@ def main():
     for f in PLAY:
         shutil.copy(ROOT / "planetwars/play" / f, out / "planetwars/play" / f)
     shutil.copytree(ROOT / "crawler", out / "crawler", ignore=shutil.ignore_patterns("tools", "*.md"))
+    build = (os.environ.get("GITHUB_SHA") or str(int(time.time())))[:10]   # cache-buster for the crawler's scripts and art
+    for f, old, new in (("index.html", "?v=dev", f"?v={build}"), ("game.js", "const BUILD = 'dev';", f"const BUILD = '{build}';")):
+        path = out / "crawler" / f
+        text = path.read_text(); assert old in text, f
+        path.write_text(text.replace(old, new))
 
     pages = {f: name for f, name, _, _ in DOCS}
     for md_file, name, _, _ in DOCS:
