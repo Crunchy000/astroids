@@ -37,9 +37,69 @@ A first-person, step-and-turn dungeon crawler for phones. Four heroes go down th
 
 ### The sounds
 
-`tools/build_sounds.py PACKS_DIR` cuts each clip to its sound (or to one cry from a longer recording), pitches some for bigger or smaller creatures, levels them all to the same loudness, cross-fades the ambience loops and writes mono MP3s to `assets/sfx/` (about 1.5 MB). The sources, all from OpenGameArt:
+`tools/build_sounds.py PACKS_DIR` cuts each clip to its sound (or to one cry from a longer recording), pitches some for bigger or smaller creatures, levels them all to the same loudness, cross-fades the ambience loops and writes mono MP3s to `assets/sfx/` (about 1.5 MB). Every pack used is listed, with its author, licence and what it supplies, under "External resources" below.
 
-- CC0 (no attribution needed; credited with thanks): Kenney ("50 RPG sound effects", "Interface Sounds"); rubberduck ("80 CC0 RPG SFX", "80 CC0 creature SFX", "100 CC0 SFX"); untamedpixels ("150 Combat Sound Effects", which gathers CC0 sounds by Kenney, lentikula and others); artisticdude ("Swishes Sound Pack", "RPG Sound Pack"); StarNinjas ("20 Sword Sound Effects", "10 Impact/Shield Blocks", "Cave In"); Vehicle ("Fantasy Sound Effects (Tinysized SFX)"); JaggedStone ("Loopable Dungeon Ambience", "Magic Spell SFX"); Independent.nu ("Dripping water loop"); AntumDeluge ("Fire Crackling", "Evil Laugh"); ArcadeParty ("Zombie / Skeleton / Monster Voice Effects"); congusbongus ("Bones rattle"); Colodical ("SkeletonSFXShortPack"); qubodup ("Squeaky Rat", "Insect or alien scream (short)", "Liquid Bottle Drink Set", "3 dark magic spells", "Ghost Monster Voice Moaning & Growling"); VishwaJai ("Dragon Flap"); bonebrah ("Stone Door"); themightyglider ("Iron Door"); bart ("Chain winch sounds", "Heartbeat sounds"); Someoneman ("Cure Magic"); KobatoGames ("Slime jump effect"); Nocturnal_Vanguard ("Female Hurt Grunts & Groans"); Darsycho ("Tiny vicious creature").
-- CC-BY 3.0: the bow shot is from "Battle Sound Effects" by artisticdude.
+## External resources
+
+Everything the game uses that came from outside this repository, grouped by the collection it came from. The game itself loads nothing from other sites: these were used once to make the files in `assets/`.
+
+### Sound effect collections (all from OpenGameArt.org)
+
+CC0 collections need no credit; they are listed with thanks. The one CC-BY collection is credited as its licence asks.
+
+| Collection | Author | Licence | Used for |
+|---|---|---|---|
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | CC0 | footsteps, turning, sword and arrow hits, levers, opening and closing the bag and pages, golem footsteps, mimic hurt |
+| [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney | CC0 | the menu tick |
+| [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | CC0 | coins, picking things up, the firebolt, drake cries, golem hurt and death, mimic death, slime attack and death |
+| [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 | drake attack and fire breath, mimic bite, orc attack and death, spider hurt and death |
+| [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 | bell, gong, lever, unlocking, the map, splashes, the mimic waking |
+| [150 Combat Sound Effects (gathers CC0 sounds by Kenney, lentikula and others)](https://opengameart.org/content/150-combat-sound-effects) | untamedpixels | CC0 | bumping into walls, mace and sword hits, fire, levelling up, rumbles, thuds, victory, spell impacts |
+| [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | artisticdude | CC0 | sword and mace swings |
+| [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude | CC0 | a sword swing, blocking, equipping, picking up gear, arrow hits, golem, orc, slime, mimic, spider and vampire voices |
+| [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects) | artisticdude | CC-BY 3.0 (also offered as CC-BY-SA 3.0) | the bow shot |
+| [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas | CC0 | blade clanks |
+| [10 Impact/Shield Blocks](https://opengameart.org/content/10-impactshield-blocks) | StarNinjas | CC0 | guarding and shield blocks |
+| [Cave In](https://opengameart.org/content/cave-in) | StarNinjas | CC0 | secret walls crumbling, golem death |
+| [Fantasy Sound Effects (Tinysized SFX)](https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx) | Vehicle | CC0 | drawing weapons, single water drips, eating |
+| [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone | CC0 | the dungeon drone under every floor |
+| [Magic Spell SFX](https://opengameart.org/content/magic-spell-sfx) | JaggedStone | CC0 | casting spells, zaps |
+| [Dripping water loop](https://opengameart.org/content/dripping-water-loop) | Independent.nu | CC0 | the dripping-water ambience |
+| [Fire Crackling](https://opengameart.org/content/fire-crackling) | AntumDeluge | CC0 | the Sanctum brazier fire |
+| [Evil Laugh](https://opengameart.org/content/evil-laugh) | AntumDeluge | CC0 | the vampire noticing you |
+| [Zombie / Skeleton / Monster Voice Effects](https://opengameart.org/content/zombie-skeleton-monster-voice-effects) | ArcadeParty | CC0 | the male heroes' hurt and falling cries |
+| [Bones rattle](https://opengameart.org/content/bones-rattle) | congusbongus | CC0 | skeletons moving and getting hurt |
+| [SkeletonSFXShortPack](https://opengameart.org/content/skeletonsfxshortpack) | Colodical | CC0 | skeletons noticing you and dying |
+| [Squeaky Rat](https://opengameart.org/content/squeaky-rat) | qubodup | CC0 | all the rat voices |
+| [Insect or alien scream (short)](https://opengameart.org/content/insect-or-alien-scream-short) | qubodup | CC0 | the spider noticing you |
+| [Liquid Bottle Drink Set](https://opengameart.org/content/liquid-bottle-drink-set) | qubodup | CC0 | uncorking and drinking potions |
+| [3 dark magic spells](https://opengameart.org/content/3-dark-magic-spells) | qubodup | CC0 | summoning, the vampire's bolt, the game-over sting |
+| [Ghost Monster Voice Moaning & Growling](https://opengameart.org/content/ghost-monster-voice-moaning-growling) | qubodup | CC0 | the vampire dying |
+| [Dragon Flap](https://opengameart.org/content/dragon-flap-0) | VishwaJai | CC0 | the imp's wings |
+| [Stone Door](https://opengameart.org/content/stone-door) | bonebrah | CC0 | doors |
+| [Iron Door](https://opengameart.org/content/iron-door) | themightyglider | CC0 | a gate slamming shut |
+| [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) | bart | CC0 | gates winching up |
+| [Heartbeat sounds](https://opengameart.org/content/heartbeat-sounds) | bart | CC0 | the low-health heartbeat |
+| [Cure Magic](https://opengameart.org/content/cure-magic) | Someoneman | CC0 | healing |
+| [Slime jump effect](https://opengameart.org/content/slime-jump-effect) | KobatoGames | CC0 | the slime moving |
+| [Female Hurt Grunts & Groans](https://opengameart.org/content/female-hurt-grunts-groans) | Nocturnal_Vanguard | CC0 | the female heroes' hurt and falling cries |
+| [Tiny vicious creature](https://opengameart.org/content/tiny-vicious-creature) | Darsycho | CC0 | all the imp voices |
+
+### Art
+
+| Collection or model | From | Licence | Used for |
+|---|---|---|---|
+| Monster and hero picture sheets | supplied for this game, made with Google Gemini | made for this game | every monster (front, side and back) and the four hero portraits |
+| [Stable Diffusion XL base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | Stability AI | CreativeML Open RAIL++-M | wall, floor and door textures, wall details, items and the title picture |
+| [Pixel Art XL LoRA](https://huggingface.co/nerijs/pixel-art-xl) | nerijs | CreativeML Open RAIL-M | the pixel-art style for the pictures above |
+| [SDXL VAE fp16 fix](https://huggingface.co/madebyollin/sdxl-vae-fp16-fix) | madebyollin | MIT | decoding those pictures in half precision |
+| [rembg](https://github.com/danielgatis/rembg) with its IS-Net (isnet-general-use) and U²-Net models | Daniel Gatis; models by Xuebin Qin and others | MIT; models Apache 2.0 | cutting monsters, items and decals out of their backgrounds |
+
+### Tools used to build it (not shipped with the game)
+
+- [Google Colab](https://colab.research.google.com/) (a T4 GPU runtime) with [PyTorch](https://pytorch.org/) and [Diffusers](https://github.com/huggingface/diffusers) to run the picture models.
+- [Pillow](https://python-pillow.org/), [NumPy](https://numpy.org/) and [SciPy](https://scipy.org/) for cutting, scaling and palettes.
+- [FFmpeg](https://ffmpeg.org/) with [LAME](https://lame.sourceforge.io/) to cut, level and encode the sounds.
+- [Playwright](https://playwright.dev/) with headless Chromium for the smoke test.
 
 The game is an original work in the genre of classic grid-based dungeon crawlers, with a blocky, voxel-inspired look; the setting, characters, monsters and maps are its own.
