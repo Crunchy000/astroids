@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0906">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Lanternfall</title>
+<link rel="icon" href="assets/everflame.png">
+<style>
+:root {
+  --bg: #0b0906; --panel: #1b1510; --panel-2: #261d15; --edge: #4a3826; --edge-hi: #7a5c3a;
+  --text: #efe2c6; --text-2: #b59f7c; --gold: #f2c14e; --hp: #c9402f; --mp: #3f7fd6; --xp: #8bc34a;
+  --font: "Courier New", ui-monospace, Menlo, Consolas, monospace;
+  --vw: min(100vw, 520px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+  font: 600 14px/1.25 var(--font); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation; overscroll-behavior: none; }
+button { font: inherit; color: inherit; }
+#app { position: relative; height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 6px env(safe-area-inset-bottom); gap: 5px; }
+
+/* --- first-person view --- */
+#viewwrap { position: relative; flex: 0 0 auto; align-self: center; width: min(calc(100vw - 12px), 508px, calc((100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.2));
+  aspect-ratio: 6 / 5; border: 3px solid var(--edge); border-radius: 4px; background: #000; overflow: hidden;
+  box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #000; touch-action: none; margin-top: 4px; }
+#view { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+#compass { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 1px 8px; background: #000a;
+  border: 1px solid var(--edge); border-radius: 3px; font-size: 13px; color: var(--gold); letter-spacing: 1px; pointer-events: none; }
+#floorname { position: absolute; top: 5px; left: 6px; font-size: 11px; color: var(--text-2); text-shadow: 1px 1px 0 #000; pointer-events: none; }
+#guard { position: absolute; top: 5px; right: 6px; font-size: 11px; color: #9fd3ff; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+#floor { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; gap: 4px; justify-content: center; pointer-events: none; }
+#floor button { pointer-events: auto; width: 15%; max-width: 54px; aspect-ratio: 1; padding: 3px; background: #000b; border: 2px solid var(--gold);
+  border-radius: 4px; }
+#floor img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.hitflash { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#warn { position: absolute; top: 40%; font-size: 30px; color: #ff5a3c; text-shadow: 0 0 6px #000, 2px 2px 0 #000; pointer-events: none; opacity: 0; transition: opacity .3s; }
+#warn.l { left: 6px; } #warn.r { right: 6px; } #warn.b { left: 50%; transform: translateX(-50%); top: auto; bottom: 18%; }
+.float { position: absolute; font-size: 18px; font-weight: 800; color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+  pointer-events: none; animation: floatup 0.9s ease-out forwards; white-space: nowrap; }
+@keyframes floatup { from { transform: translate(-50%, 0) scale(1.2); opacity: 1; } to { transform: translate(-50%, -38px) scale(1); opacity: 0; } }
+
+/* --- message log --- */
+#log { flex: 0 0 auto; min-height: 34px; padding: 3px 8px; background: var(--panel); border: 2px solid var(--edge); border-radius: 4px;
+  font-size: 12.5px; color: var(--text-2); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+#log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#log div:last-child { color: var(--text); }
+
+/* --- party --- */
+#party { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.hero { position: relative; display: grid; grid-template-columns: 50px 1fr; grid-template-rows: auto auto; gap: 2px 6px;
+  padding: 4px; background: linear-gradient(var(--panel-2), var(--panel)); border: 2px solid var(--edge); border-radius: 5px; }
+.hero.front::after { content: "FRONT"; position: absolute; top: 3px; right: 5px; font-size: 8px; color: var(--text-2); opacity: .7; }
+.hero .pic { grid-row: 1 / span 2; width: 50px; height: 50px; image-rendering: pixelated; border: 2px solid #000; border-radius: 3px; background: #000; }
+.hero .name { font-size: 12px; color: var(--gold); white-space: nowrap; overflow: hidden; }
+.hero .name small { color: var(--text-2); font-size: 10px; }
+.bars { display: flex; flex-direction: column; gap: 2px; }
+.bar { position: relative; height: 9px; background: #000; border: 1px solid #000; border-radius: 2px; overflow: hidden; }
+.bar i { position: absolute; inset: 0; transform-origin: left; background: var(--hp); transition: transform .2s; }
+.bar.mp i { background: var(--mp); }
+.bar b { position: absolute; inset: 0; font-size: 8px; line-height: 8px; text-align: center; color: #fff; text-shadow: 1px 1px 0 #000; font-weight: 700; }
+.acts { grid-column: 1 / span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 2px; }
+.act { position: relative; height: 40px; padding: 0; background: #0d0a07; border: 2px solid var(--edge-hi); border-radius: 4px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 10px; color: var(--text-2); touch-action: manipulation; }
+.act img { width: 30px; height: 30px; image-rendering: pixelated; }
+.act .cd { position: absolute; inset: 0; background: #000b; transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+.act:active { border-color: var(--gold); }
+.act.off { opacity: .45; }
+.act span { max-width: 44px; line-height: 1.05; text-align: left; }
+.hero.dead { filter: grayscale(1) brightness(.5); }
+.hero.hurt { animation: hurt .35s; }
+@keyframes hurt { 0%, 100% { border-color: var(--edge); } 30% { border-color: #ff3b2f; background: #4a1410; } }
+.hero.pick { outline: 3px solid var(--gold); outline-offset: -1px; cursor: pointer; }
+.hero .lv { position: absolute; left: 6px; top: 40px; font-size: 9px; background: #000c; padding: 0 2px; border-radius: 2px; color: var(--xp); }
+
+/* --- controls --- */
+#controls { flex: 1 1 auto; min-height: 120px; display: grid; grid-template-columns: 3fr 1fr; gap: 6px; padding-bottom: 4px; }
+#pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 5px; }
+.pb, .sb { display: flex; align-items: center; justify-content: center; background: linear-gradient(#3a2c1e, #21180f); border: 2px solid var(--edge-hi);
+  border-radius: 6px; box-shadow: inset 0 2px 0 #ffffff14, 0 2px 0 #000; touch-action: none; padding: 0; }
+.pb svg { width: 34px; height: 34px; fill: var(--text); }
+.pb.on, .sb.on { background: linear-gradient(#5a4430, #3a2c1e); border-color: var(--gold); transform: translateY(1px); }
+#side { display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 5px; }
+.sb { flex-direction: column; font-size: 10px; color: var(--text-2); gap: 1px; }
+.sb svg { width: 24px; height: 24px; fill: var(--gold); }
+
+/* --- overlays (bag, map, menus) --- */
+.sheet { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; overflow-y: auto; background: #0b0906f2; padding: 10px;
+  padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.sheet.open { display: flex; }
+.sheet h2 { margin: 0 0 8px; font-size: 17px; color: var(--gold); display: flex; justify-content: space-between; align-items: center; }
+.x { width: 40px; height: 40px; background: var(--panel-2); border: 2px solid var(--edge-hi); border-radius: 6px; font-size: 18px; }
+#baggrid { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 76px)); justify-content: center; gap: 6px; }
+.slot { aspect-ratio: 1; min-width: 0; background: #120e0a; border: 2px solid var(--edge); border-radius: 5px; padding: 6px; position: relative; }
+.slot img { width: 100%; height: 100%; image-rendering: pixelated; }
+.slot.sel { border-color: var(--gold); background: #2a2014; }
+.slot .n { position: absolute; right: 3px; bottom: 1px; font-size: 11px; color: var(--text); text-shadow: 1px 1px 0 #000; }
+#iteminfo { flex: 0 0 auto; margin-top: 10px; min-height: 120px; padding: 8px; background: var(--panel); border: 2px solid var(--edge); border-radius: 5px; }
+#iteminfo b { color: var(--gold); font-size: 15px; }
+#iteminfo p { margin: 4px 0 8px; color: var(--text-2); font-size: 12.5px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { min-height: 42px; padding: 6px 12px; background: linear-gradient(#3a2c1e, #21180f); border: 2px solid var(--edge-hi); border-radius: 6px; font-size: 13px; }
+.btn.primary { border-color: var(--gold); color: var(--gold); }
+#stats { margin-top: auto; font-size: 12px; color: var(--text-2); padding-top: 8px; }
+#mapcanvas { flex: 1; width: 100%; min-height: 0; object-fit: contain; image-rendering: pixelated; background: #000; border: 2px solid var(--edge); border-radius: 4px; }
+
+#title { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  background: #000 center / cover no-repeat; image-rendering: pixelated; padding: 20px 20px calc(40px + env(safe-area-inset-bottom)); text-align: center; }
+#title::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 25%, #000d 62%, #000 100%); }
+#title > * { position: relative; }
+#title h1 { margin: 0; font-size: 44px; letter-spacing: 3px; color: var(--gold); text-shadow: 3px 3px 0 #5a2a0c, 0 0 18px #f2a14e88; }
+#title .sub { margin: 6px 0 18px; color: var(--text-2); font-size: 13px; max-width: 340px; }
+#title .btn { width: 240px; margin: 5px 0; font-size: 16px; }
+#title .hint { margin-top: 14px; font-size: 11px; color: var(--text-2); max-width: 320px; }
+#loading { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: #000; color: var(--text-2); }
+#endscreen h1 { font-size: 34px; }
+#dialog { position: absolute; left: 10px; right: 10px; top: 30%; z-index: 25; display: none; padding: 14px; background: var(--panel); border: 3px solid var(--edge-hi);
+  border-radius: 6px; box-shadow: 0 8px 30px #000; }
+#dialog.open { display: block; }
+#dialog p { white-space: pre-line; margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+
+@media (orientation: landscape) and (min-width: 560px) {
+  #app { max-width: 1200px; display: grid; grid-template-columns: auto minmax(300px, 420px); grid-template-rows: auto auto 1fr; justify-content: center; padding: 8px; gap: 6px; }
+  #viewwrap { --vh: min(calc(100dvh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc((100vw - 350px) / 1.2), 700px);
+    grid-row: 1 / span 3; height: var(--vh); width: calc(var(--vh) * 1.2); margin: 0; align-self: start; }
+  #controls { min-height: 90px; max-height: 300px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .hero { grid-template-columns: 34px 1fr; padding: 3px; }
+  .hero .pic { width: 34px; height: 34px; }
+  .hero .lv { top: 24px; left: 4px; }
+  .act { height: 30px; } .act img { width: 22px; height: 22px; }
+  #log { min-height: 24px; font-size: 11px; padding: 2px 6px; }
+  .pb svg { width: 24px; height: 24px; } .sb svg { width: 18px; height: 18px; }
+}
+@media (max-width: 360px) {
+  .hero .name small, .hero.front::after { display: none; }
+  .act span { font-size: 9px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewwrap">
+    <canvas id="view" width="192" height="160"></canvas>
+    <div id="floorname"></div>
+    <div id="compass">N</div>
+    <div id="guard"></div>
+    <div id="warn">&#9664;</div>
+    <div id="floor"></div>
+    <div class="hitflash" id="flash"></div>
+  </div>
+  <div id="log"></div>
+  <div id="party"></div>
+  <div id="controls">
+    <div id="pad">
+      <button class="pb" data-act="turnL" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M10 4 3 9.5l7 5.5v-3.3c4.4 0 7.6 1.6 9.5 5.3-.6-5.6-3.7-9.4-9.5-9.9z"/></svg></button>
+      <button class="pb" data-act="fwd" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M12 3 4 13h5v8h6v-8h5z"/></svg></button>
+      <button class="pb" data-act="turnR" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M14 4l7 5.5-7 5.5v-3.3c-4.4 0-7.6 1.6-9.5 5.3.6-5.6 3.7-9.4 9.5-9.9z"/></svg></button>
+      <button class="pb" data-act="left" aria-label="Step left"><svg viewBox="0 0 24 24"><path d="M3 12l10-8v5h8v6h-8v5z"/></svg></button>
+      <button class="pb" data-act="back" aria-label="Step back"><svg viewBox="0 0 24 24"><path d="M12 21l8-10h-5V3H9v8H4z"/></svg></button>
+      <button class="pb" data-act="right" aria-label="Step right"><svg viewBox="0 0 24 24"><path d="M21 12l-10-8v5H3v6h8v5z"/></svg></button>
+    </div>
+    <div id="side">
+      <button class="sb" data-ui="bag"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 3h3l3 15H4L7 6h3zm1 7v2h4v-2z"/></svg>Bag</button>
+      <button class="sb" data-ui="map"><svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6 0v14l6 2V7z"/></svg>Map</button>
+      <button class="sb" data-ui="use"><svg viewBox="0 0 24 24"><path d="M9 11V5a2 2 0 1 1 4 0v5l5 1c1.5.3 2.3 1.6 2 3l-1.3 6H9.3L5 15.5c-.9-1-.2-2.6 1.1-2.5z"/></svg>Use</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="bag">
+    <h2><span>Bag</span><button class="x" data-close>&#10005;</button></h2>
+    <div id="baggrid"></div>
+    <div id="iteminfo"></div>
+    <div id="stats"></div>
+  </div>
+  <div class="sheet" id="mapsheet">
+    <h2><span id="mapname">Map</span><button class="x" data-close>&#10005;</button></h2>
+    <canvas id="mapcanvas"></canvas>
+  </div>
+  <div id="dialog"><p id="dialogtext"></p><div class="btns" id="dialogbtns"></div></div>
+  <div id="title">
+    <h1>LANTERNFALL</h1>
+    <div class="sub">The Everflame that lit the town of Brindle has been carried into the catacombs below. Lead four heroes down three floors and bring it home.</div>
+    <button class="btn primary" id="newgame">New game</button>
+    <button class="btn" id="continue" style="display:none">Continue</button>
+    <button class="btn" id="soundbtn">Sound: on</button>
+    <div class="hint">Arrows below the view walk and turn. Swipe the view to move too. Tap the view to open doors, pull levers and read walls. Tap a hero's weapon to attack what's in front of you.</div>
+  </div>
+  <div id="loading">Lighting torches&hellip;</div>
+</div>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

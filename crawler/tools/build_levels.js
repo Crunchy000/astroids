@@ -1,0 +1,92 @@
+// Builds crawler/levels.js from room-grid descriptions, and checks each floor can be finished.
+//   node crawler/tools/build_levels.js
+// Each floor is a 4x3 grid of 5x5 rooms with 1-cell walls (25x19 cells). Rooms can override their interior
+// with a 5x5 pattern, and neighbouring rooms connect with a door, locked door, gate, secret wall, gap or merge.
+const fs = require('fs');
+const path = require('path');
+
+const RW = 5, COLS = 4, ROWS = 3, W = COLS * (RW + 1) + 1, H = ROWS * (RW + 1) + 1;
+
+function build(floor) {
+  const g = Array.from({ length: H }, () => Array(W).fill('#'));
+  const ox = c => c * (RW + 1) + 1, oy = r => r * (RW + 1) + 1;
+  for (const [key, room] of Object.entries(floor.rooms)) {
+    const [c, r] = key.split(',').map(Number);
+    const pat = room.pattern || ['.....', '.....', '.....', '.....', '.....'];
+    for (let y = 0; y < RW; y++) for (let x = 0; x < RW; x++) g[oy(r) + y][ox(c) + x] = pat[y][x];
+  }
+  for (const link of floor.links) {
+    // [c1,r1, c2,r2, kind, offset]: kind = D door, L locked, G gate, S secret, . gap, M merge (whole wall opened)
+    const [c1, r1, c2, r2, kind, off = 2] = link;
+    if (c2 === c1 + 1 && r2 === r1) {
+      const x = ox(c2) - 1;
+      if (kind === 'M') { for (let y = 0; y < RW; y++) g[oy(r1) + y][x] = '.'; }
+      else g[oy(r1) + off][x] = kind;
+    } else if (r2 === r1 + 1 && c2 === c1) {
+      const y = oy(r2) - 1;
+      if (kind === 'M') { for (let x = 0; x < RW; x++) g[y][ox(c1) + x] = '.'; }
+      else g[y][ox(c1) + off] = kind;
+    } else throw new Error('bad link ' + link);
+  }
+  // merged rooms: clear the wall corners between four merged rooms
+  for (const [c, r] of floor.clearCorners || []) g[oy(r) - 1][ox(c) - 1] = '.';
+  return g.map(row => row.join(''));
+}
+
+// Reachability check: doors open, locked doors need the floor's key, gates need their lever/niche,
+// secret walls count as passable once found. Monsters and items stand on floor cells.
+function check(name, rows, floor) {
+  const passable = ch => !'#%SLG><'.includes(ch);
+  const find = ch => { for (let y = 0; y < rows.length; y++) { const x = rows[y].indexOf(ch); if (x >= 0) return [x, y]; } };
+  const start = find('@');
+  const reach = (open) => {
+    const seen = new Set([start.join()]); const q = [start];
+    while (q.length) {
+      const [x, y] = q.shift();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, ch = rows[ny]?.[nx];
+        if (ch === undefined || seen.has(nx + ',' + ny)) continue;
+        if (passable(ch) || open(ch, nx, ny)) { seen.add(nx + ',' + ny); q.push([nx, ny]); }
+      }
+    }
+    return seen;
+  };
+  const itemAt = (k) => { const out = []; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (floor.items[ch] === k) out.push(x + ',' + y); })); return out; };
+  let have = new Set(), opened = new Set(), prev = -1, seen;
+  for (let iter = 0; iter < 10; iter++) {
+    seen = reach((ch, x, y) => ch === 'S' || (ch === 'L' && have.has(floor.key)) || (ch === 'G' && opened.has(x + ',' + y)));
+    for (const k of Object.values(floor.items)) if (itemAt(k).some(p => seen.has(p))) have.add(k);
+    for (const d of floor.decals) {
+      if (!d.gate) continue;
+      const front = [d.x + { N: 0, S: 0, E: 1, W: -1 }[d.face], d.y + { N: -1, S: 1, E: 0, W: 0 }[d.face]];
+      if (!seen.has(front.join())) continue;
+      if (d.type === 'lever' || (d.type === 'niche' && have.has(d.item))) opened.add(d.gate.join());
+    }
+    if (seen.size === prev) break; prev = seen.size;
+  }
+  const goal = floor.goal === 'stairs' ? find('>') : null;
+  let ok;
+  if (goal) ok = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has((goal[0] + dx) + ',' + (goal[1] + dy)));
+  else ok = itemAt(floor.goal).some(p => seen.has(p)) || Object.entries(floor.monsters).some(([ch, m]) => m === floor.goalMonster && rows.some((row, y) => [...row].some((c, x) => c === ch && seen.has(x + ',' + y))));
+  console.log(`${name}: ${seen.size} cells reachable, goal ${ok ? 'reachable' : 'NOT REACHABLE'}, items found: ${[...have].join(' ')}`);
+  if (!ok) process.exitCode = 1;
+}
+
+const F = require('./floors.js');
+const out = [];
+for (const [i, floor] of F.entries()) {
+  const rows = build(floor);
+  for (const d of floor.decals) {
+    const ch = rows[d.y][d.x];
+    if (!'#%'.includes(ch)) throw new Error(`${floor.name}: decal ${d.type} at ${d.x},${d.y} is on '${ch}', not a wall`);
+    const fx = d.x + { N: 0, S: 0, E: 1, W: -1 }[d.face], fy = d.y + { N: -1, S: 1, E: 0, W: 0 }[d.face];
+    if ('#%'.includes(rows[fy][fx])) throw new Error(`${floor.name}: decal ${d.type} at ${d.x},${d.y} faces a wall`);
+  }
+  check(floor.name, rows, floor);
+  const { rooms, links, clearCorners, ...rest } = floor;
+  out.push({ ...rest, map: rows });
+  if (process.argv.includes('--print')) console.log(rows.join('\n'));
+}
+fs.writeFileSync(path.join(__dirname, '..', 'levels.js'),
+  '// Generated by tools/build_levels.js from tools/floors.js. Edit floors.js, then run: node crawler/tools/build_levels.js\n' +
+  'const LEVELS = ' + JSON.stringify(out, null, 1).replace(/\n\s+(?=[\]\d"-])/g, ' ') + ';\n');
