@@ -12,13 +12,14 @@ from PIL import Image, ImageDraw
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 TEXTURES = ['stone', 'moss', 'crypt', 'bones', 'ember', 'obsidian', 'floor1', 'floor2', 'floor3', 'ceil1', 'ceil2', 'ceil3',
             'door_wood', 'door_iron', 'stairs', 'stairs_up']
-MONSTERS = {'rat': 80, 'ooze': 80, 'goblin': 96, 'skeleton': 104, 'spider': 96, 'shambler': 112, 'imp': 88, 'knight': 112, 'lich': 128}
-ITEMS = ['heal', 'mana', 'ration', 'iron_key', 'bone_key', 'ember_key', 'chain_shirt', 'runed_sword', 'yew_bow', 'ward_amulet',
-         'scroll_flame', 'scroll_mend', 'sun_rune', 'gold', 'everflame', 'w_sword', 'w_bow', 'w_mace', 'w_staff', 's_guard', 's_aim', 's_heal', 's_fire']
+MONSTERS = {}   # the blocky monsters come from multi-view sheets instead: see split_views.py
+ITEMS = ['heal', 'mana', 'ration', 'iron_key', 'bone_key', 'ember_key', 'scroll_flame', 'scroll_mend', 'sun_rune', 'gold', 'everflame',
+         's_guard', 's_aim', 's_heal', 's_fire']
+# (the gear icons are drawn by gear_icons.py)
 # decal name -> (max width, max height, anchor: centre x, bottom y) on the 64x64 wall tile
 DECALS = {'torch': (24, 40, 32, 46), 'banner': (30, 50, 32, 54), 'fountain': (46, 40, 32, 62), 'lever': (24, 30, 32, 44),
           'niche': (40, 46, 32, 56), 'plaque': (40, 30, 32, 42), 'grate': (32, 32, 32, 58), 'chains': (34, 40, 32, 44), 'skulls': (40, 26, 32, 63)}
-PORTRAITS = ['p_fighter', 'p_cleric', 'p_ranger', 'p_mage']
+PORTRAITS = []   # the blocky hero portraits come from supplied art (see README)
 import json
 PICKS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'picks.json')))   # name -> seed; else the first seed
 
