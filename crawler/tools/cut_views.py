@@ -2,8 +2,14 @@
 
     python crawler/tools/cut_views.py SHEETS_DIR [NAME ...] [--out DIR]
 
-SHEETS_DIR holds the four sheets as supplied: mons.jpg (skeleton, orc, mimic and slime on flat magenta), mons1.jpg (drake),
-mons2.jpg (golem, vampire, magma golem) and mons3.jpg (rat, imp, spider), the last three painted on a fake grey checkerboard.
+SHEETS_DIR holds the sheets as supplied: mons.jpg (skeleton, orc, the old mimic and slime on flat magenta), mons1.jpg (drake),
+mons2.jpg (golem, vampire, magma golem) and mons3.jpg (rat, imp, spider), those three painted on a fake grey checkerboard, and
+the flat-magenta redraws mons4.jpg (rat, imp, spider), mons5.jpg (golem, vampire, magma golem) and mons6.jpg (swamp whelp,
+black wolf, woad raider).
+
+Flat-magenta redraws (cut_flat): anything whose magenta cast is over half its brightness is background, which takes in the
+purple drop shadows too; the rim is unmixed against the nearest background colour, small pieces near the body (flames, puffs of
+breath) are kept, and for the whelp, which has no pink or purple of its own, any magenta cast left is taken out.
 
 Magenta sheet: alpha comes from how magenta each pixel is (min(R, B) - G, which mixes almost linearly with the key), the key
 is unmixed from the soft rim, and any pink cast near the edge that the colour further inside lacks is taken out (JPEG colour bleed).
@@ -57,6 +63,15 @@ CROPS = {
     'magma_2': ('mons2', (531, 374, 678, 550)),
 }
 
+# figure boxes on the flat-magenta sheets, left to right and top to bottom: mons4 rat, imp, spider (front, side facing left,
+# back, side facing right); mons5 golem, vampire, magma golem (six turns each); mons6 swamp whelp, black wolf, woad raider
+FLAT = {'mons4': [(71, 31, 171, 164), (271, 21, 512, 166), (573, 21, 669, 185), (776, 21, 1017, 166), (52, 197, 190, 373), (302, 193, 410, 374),
+              (559, 197, 696, 372), (868, 194, 974, 375), (17, 396, 251, 555), (298, 409, 469, 557), (525, 424, 765, 549), (816, 409, 987, 557)],
+       'mons5': [(22, 20, 179, 182), (231, 16, 299, 181), (350, 16, 510, 181), (539, 16, 692, 180), (720, 16, 876, 180), (913, 16, 981, 181),
+              (58, 207, 147, 368), (229, 207, 292, 369), (390, 206, 473, 369), (571, 208, 661, 369), (753, 207, 842, 369), (920, 207, 983, 369),
+              (29, 398, 175, 558), (231, 398, 307, 562), (397, 398, 474, 561), (543, 398, 690, 556), (724, 398, 870, 556), (917, 398, 993, 562)],
+       'mons6': [(66, 15, 210, 181), (290, 14, 517, 183), (569, 18, 715, 181), (776, 15, 1003, 183), (75, 208, 189, 378), (274, 204, 487, 380),
+              (587, 202, 713, 382), (783, 204, 1006, 379), (21, 405, 196, 562), (297, 406, 443, 565), (570, 406, 747, 562), (852, 406, 995, 564)]}
 
 def run_mask(src, box, out):
     """BiRefNet mask of one crop (or the whole sheet when box is None), run in its own process."""
@@ -208,6 +223,40 @@ def rgba(a, B):
     return im.crop(im.getbbox())
 
 
+
+def cut_flat(sheet, k, pad=14, keep_bits=False, unpink=False):
+    """The k-th figure of a flat-magenta sheet (pure magenta, with a darker magenta drop shadow under each figure)."""
+    x0, y0, x1, y1 = FLAT[sheet][k]
+    im = Image.open(f'{SRC}/{sheet}.jpg').convert('RGB')
+    a = np.array(im.crop((x0 - pad, y0 - pad, x1 + pad, y1 + pad))).astype(float)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    cast = lambda c: np.maximum(np.minimum(c[..., 0], c[..., 2]) - c[..., 1], 0)
+    ratio = cast(a) / np.maximum(a.max(2), 1)                      # 1 for the magenta and its purple shadow, ~0 for the monsters
+    bgish = ratio > 0.5
+    chroma = a.max(2) - a.min(2)
+    hot = ~bgish & (chroma > 90) & (r > b + 40)                    # flames and lava (not magenta-ish)
+    keep = ~bgish if keep_bits else hot                            # small pieces near the body to keep (flames, puffs of breath)
+    B = tidy(~bgish, keep_small=keep, hole_ok=~bgish)
+    # rim: unmix the local background (magenta or its shadow) against the figure's colour just inside
+    deep = ndimage.binary_erosion(B, iterations=3)
+    if deep.any():
+        dist, (iy, ix) = ndimage.distance_transform_edt(~deep, return_indices=True); I = a[iy, ix]
+        _, (ky, kx) = ndimage.distance_transform_edt(B, return_indices=True); K = a[ky, kx]
+        rim = B & ~deep & (dist <= 4)
+        d = I - K; dd = (d * d).sum(2)
+        t = np.clip(((a - K) * d).sum(2) / np.maximum(dd, 1), 0, 1)
+        res = np.sqrt(((a - K - t[..., None] * d) ** 2).sum(2))
+        mixed = rim & (res < 30) & (dd > 40 ** 2)
+        B &= ~(mixed & (t < 0.45))
+        fix = mixed & (t >= 0.45) & (t < 0.97)
+        a[fix] = I[fix]
+        extra = np.where(rim, np.maximum(cast(a) - cast(I) - 6, 0), 0)   # any pink cast left that the inside lacks
+        a[..., 0] -= extra; a[..., 2] -= extra
+        B = tidy(B, keep_small=keep, hole_ok=~bgish)
+    if unpink:   # nothing on this monster is pink or purple: any magenta cast is the background showing through (smoke, wing edges)
+        c = cast(a); a[..., 0] -= c; a[..., 2] -= c
+    return rgba(a, B)
+
 RY = [(8, 151), (157, 298), (303, 430), (440, 566)]
 CX = [[(56, 127), (214, 309), (393, 479), (557, 637), (724, 808), (898, 983)], [(39, 146), (212, 308), (381, 479), (550, 649), (713, 822), (912, 969)],
       [(39, 142), (222, 319), (380, 481), (547, 649), (722, 815), (882, 978)], [(31, 151), (201, 321), (371, 490), (540, 659), (710, 828), (879, 999)]]
@@ -224,17 +273,18 @@ def F(im): return im.transpose(Image.FLIP_LEFT_RIGHT)
 
 C = cut_checker
 SETS = {
-    'rat': (88, lambda: dict(f=C('rat_0'), s=C('rat_1'), b=C('rat_2'))),
     'slime': (92, lambda: dict(f=mag('slime', 0), s=mag('slime', 5), b=mag('slime', 4))),
     'orc': (104, lambda: dict(f=mag('orc', 0), s=F(mag('orc', 5)), b=mag('orc', 4))),
     'skeleton': (108, lambda: dict(f=mag('skeleton', 0), s=F(mag('skeleton', 5)), b=mag('skeleton', 4))),
     'spider': (100, lambda: dict(f=C('spider_0'), s=C('spider_1'), b=C('spider_2'))),
     'golem': (120, lambda: dict(f=C('golem_0'), s=C('golem_1'), b=C('golem_2'))),
-    'mimic': (92, lambda: dict(f=mag('mimic', 0), s=mag('mimic', 1), b=mag('mimic', 4), c=mag('mimic', 2))),
     'drake': (112, lambda: dict(f=C('drake_0'), s=C('drake_1'), b=C('drake_2'))),
     'imp': (92, lambda: dict(f=C('imp_0'), s=F(C('imp_3')), b=C("imp_2"))),
     'magma': (120, lambda: dict(f=C('magma_0'), s=C('magma_3'), b=C('magma_2'))),
     'vampire': (116, lambda: dict(f=C('vampire_0'), s=F(C('vampire_3')), b=C('vampire_2'))),
+    'whelp': (96, lambda: dict(f=cut_flat('mons6', 0, keep_bits=True, unpink=True), s=cut_flat('mons6', 1, keep_bits=True, unpink=True),
+                               b=cut_flat('mons6', 2, keep_bits=True, unpink=True))),
+    'woad': (106, lambda: dict(f=cut_flat('mons6', 8), s=cut_flat('mons6', 11), b=cut_flat('mons6', 10))),
 }
 
 if __name__ == '__main__':

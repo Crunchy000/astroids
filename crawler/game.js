@@ -46,14 +46,16 @@ for (const [k, w] of Object.entries(WEAPONS)) w.names.forEach((n, t) => {
 for (const [k, a] of Object.entries(ARMOUR)) a.names.forEach((n, t) => {
   if (t) ITEMS[k + t] = { name: n, gear: k, tier: t, desc: `${a.label} armour for any hero. +${a.pts[t]} armour (each point blocks 3% of damage, up to 60%).` };
 });
+// Every monster takes this much longer between steps than its move time, and glides between squares a little more slowly.
+const MON_PACE = 1.25;
 const MONSTERS = {
-  rat: { name: 'Tunnel rat', hp: 11, dmg: [1, 4], atk: 1.2, move: 0.7, xp: 4, h: 0.5 },
+  whelp: { name: 'Swamp whelp', hp: 11, dmg: [1, 4], atk: 1.2, move: 0.7, xp: 4, h: 0.55 },
   slime: { name: 'Bone slime', hp: 26, dmg: [2, 6], atk: 1.7, move: 1.6, xp: 9, h: 0.6, drop: 0.25 },
   orc: { name: 'Cave orc', hp: 22, dmg: [3, 7], atk: 1.3, move: 0.95, xp: 11, h: 0.86, drop: 0.4 },
   skeleton: { name: 'Skeleton archer', hp: 34, dmg: [3, 7], atk: 1.4, move: 1.1, xp: 16, h: 0.92, armor: 1, drop: 0.4, ranged: 3.4, rdmg: [3, 7], rfx: 'fx_bolt', rflash: '#e8e0c8' },
   spider: { name: 'Crypt spider', hp: 26, dmg: [4, 8], atk: 1.0, move: 0.6, xp: 14, h: 0.5, drop: 0.25 },
   golem: { name: 'Moss golem', hp: 70, dmg: [6, 12], atk: 1.9, move: 1.7, xp: 26, h: 1.05, armor: 1, drop: 0.55 },
-  mimic: { name: 'Mimic', hp: 70, dmg: [6, 11], atk: 1.3, move: 1.3, xp: 30, h: 0.55, mimic: true, drop: 1, gearDrop: true },
+  woad: { name: 'Woad raider', hp: 70, dmg: [6, 11], atk: 1.3, move: 1.1, xp: 30, h: 0.86, drop: 1, gearDrop: true },
   drake: { name: 'Moss drake', hp: 170, dmg: [7, 13], atk: 1.5, move: 0.9, xp: 70, h: 0.94, armor: 1, ranged: 5.5, rdmg: [8, 13], rfx: 'fx_acid', rflash: '#5cff7a', loot: 'chest3' },
   imp: { name: 'Ember imp', hp: 32, dmg: [5, 9], atk: 1.1, move: 0.65, xp: 20, h: 0.6, fly: 0.25, drop: 0.3 },
   magma: { name: 'Magma golem', hp: 100, dmg: [8, 14], atk: 1.6, move: 1.3, xp: 40, h: 1.15, armor: 2, drop: 0.75 },
@@ -80,7 +82,7 @@ const DECAL_TEXT = {
 const TEX = {};    // name -> {w, h, px: Uint32Array, url}
 const ASSET_NAMES = ['stone', 'moss', 'crypt', 'bones', 'ember', 'obsidian', 'floor1', 'floor2', 'floor3', 'ceil1', 'ceil2', 'ceil3',
   'door_wood', 'door_iron', 'stairs', 'stairs_up', 'torch', 'banner', 'fountain', 'lever', 'niche', 'plaque', 'grate', 'chains', 'skulls',
-  ...Object.keys(MONSTERS), ...Object.keys(MONSTERS).flatMap(k => [k + '_s', k + '_b']), 'mimic_c', 'pf_fighter', 'pf_cleric', 'pf_ranger', 'pf_mage', ...Object.keys(ITEMS).filter(k => !ITEMS[k].gear), 's_guard', 's_aim', 's_heal', 's_fire',
+  ...Object.keys(MONSTERS), ...Object.keys(MONSTERS).flatMap(k => [k + '_s', k + '_b']), 'pf_fighter', 'pf_cleric', 'pf_ranger', 'pf_mage', ...Object.keys(ITEMS).filter(k => !ITEMS[k].gear), 's_guard', 's_aim', 's_heal', 's_fire',
   ...Object.keys(ITEMS).filter(k => ITEMS[k].gear).map(k => 'g_' + k), 'b_fighter', 'b_cleric', 'b_ranger', 'b_mage', 'title'];
 const itex = it => TEX[ITEMS[it] && ITEMS[it].gear ? 'g_' + it : it];
 const icon = it => (itex(it) || {}).url;
@@ -123,7 +125,6 @@ async function loadAssets() {
 }
 // Which view of a monster the party sees: front when it faces the camera, back when it faces away, else a side.
 function monTex(m) {
-  if (MONSTERS[m.type].mimic && !m.awake && TEX.mimic_c) return TEX.mimic_c;
   const t = TEX[m.type]; if (!TEX[m.type + '_s'] || m.face === undefined) return t;
   const c = G.cam, fx = DX[m.face], fy = DY[m.face], vx = c.x - (m.rx ?? m.x) - 0.5, vy = c.y - (m.ry ?? m.y) - 0.5;
   const a = Math.atan2(fx * vy - fy * vx, fx * vx + fy * vy);
@@ -512,7 +513,6 @@ function interact() {
   const its = st.items[idx];
   if (its && its.length) { say('Step closer to pick that up.'); return; }
   const mm = monsterAt(fx, fy);
-  if (mm && MONSTERS[mm.type].mimic && !mm.awake) { wakeMimic(mm); return; }
   if (mm) { say('Use a hero’s weapon to attack.'); return; }
   say('Nothing here.');
 }
@@ -595,13 +595,8 @@ function shoot(tex, dist, onHit) {
   const c = G.cam, dx = Math.cos(c.a), dy = Math.sin(c.a);
   G.fx.push({ tex, x: c.x, y: c.y, z: 0.42, h: tex === 'fx_arrow' ? 0.14 : 0.16, vx: dx, vy: dy, life: (dist - 0.1) / 9, onHit, speed: 9 });
 }
-function wakeMimic(m) {
-  m.awake = true; m.face = dirTo(m.x, m.y, G.st.x, G.st.y); m.cdA = 0.5;
-  say('The chest creaks open. Teeth! It is a mimic!', 'bad'); sfx('mspot', m); G.shake = 0.5;
-}
 function damageMonster(m, dmg, hi) {
   const def = MONSTERS[m.type];
-  if (def.mimic && !m.awake) wakeMimic(m);
   dmg = Math.max(1, dmg - (def.armor || 0));
   m.hp -= dmg; m.hurt = 0.22; m.awake = true;
   floatAt(m, String(dmg), '#ffd34e');
@@ -685,9 +680,8 @@ function updateMonsters(dt) {
     if (m.dead) { if (m.dieT > 0) m.dieT -= dt; continue; }
     const def = MONSTERS[m.type];
     m.cdA -= dt; m.cdM -= dt; if (m.hurt > 0) m.hurt -= dt; if (m.lunge > 0) m.lunge -= dt;
-    if (m.rx !== undefined) { const k = Math.min(1, dt * 6); m.rx += (m.x - m.rx) * k; m.ry += (m.y - m.ry) * k; }
+    if (m.rx !== undefined) { const k = Math.min(1, dt * 4); m.rx += (m.x - m.rx) * k; m.ry += (m.y - m.ry) * k; }
     const dist = distField[m.y * w + m.x];
-    if (!m.awake && def.mimic) { if (dist === 1) wakeMimic(m); continue; }
     if (!m.awake) {
       if ((m.turnT = (m.turnT ?? 3) - dt) <= 0) { m.turnT = 3 + Math.random() * 4; m.face = (m.face + (Math.random() < 0.5 ? 1 : 3)) % 4; }
       if (dist >= 0 && dist <= (def.boss ? 5 : 4)) { m.awake = true; m.face = dirTo(m.x, m.y, st.x, st.y); m.cdA = Math.max(m.cdA, 0.8); sfx('mspot', m); if (def.boss) say('A cold voice: “Brindle will stay dark. The flame is mine.”', 'bad'); }
@@ -711,7 +705,7 @@ function updateMonsters(dt) {
       }
       if (best) { if (m.rx === undefined) { m.rx = m.x; m.ry = m.y; } m.face = dirTo(m.x, m.y, best[0], best[1]); m.x = best[0]; m.y = best[1]; if (dist <= 5) sfx('mmove', m); }
       else m.face = dirTo(m.x, m.y, st.x, st.y);
-      m.cdM = def.move * (0.9 + Math.random() * 0.2);
+      m.cdM = def.move * MON_PACE * (0.9 + Math.random() * 0.2);
     }
   }
 }
@@ -1189,13 +1183,15 @@ function play(n, m) {
   }
 }
 // What each monster sounds like: spot (it notices you), hurt, die, attack, shoot and move (footfalls, nearby only).
-// Monsters without a clip of their own borrow one, pitched to suit: the magma golem is a deeper, burning moss golem.
+// Monsters without a clip of their own borrow one, pitched to suit: the magma golem is a deeper, burning moss golem, the swamp
+// whelp a small, squeaky drake and the woad raider a sword-swinging orc.
 const MON_SOUND = {
   orc: { move: ['golem_move', 1.3, 0.25] },
   skeleton: { attack: ['skeleton_hurt', 1, 0.8, 'swing_sword'], shoot: ['bow', 1.05, 0.8] },
   golem: { attack: ['golem_attack', 1, 0.9, 'hit_mace'] },
   magma: { spot: ['golem_spot', 0.85], hurt: ['golem_hurt', 0.85], attack: ['golem_attack', 0.85, 0.9, 'fire'], die: ['golem_die', 0.85, 1, 'fire'], move: ['golem_move', 0.9] },
-  mimic: { move: ['mimic_hurt', 1.2, 0.3] },
+  whelp: { spot: ['drake_spot', 1.6, 0.7], hurt: ['drake_hurt', 1.6, 0.7], attack: ['drake_attack', 1.5, 0.7], die: ['drake_die', 1.6, 0.7], move: ['step', 1.3, 0.5] },
+  woad: { spot: ['orc_spot', 1.12], hurt: ['orc_hurt', 1.12], attack: ['orc_attack', 1.1, 0.8, 'swing_sword'], die: ['orc_die', 1.12], move: ['step', 0.9, 0.6] },
   drake: { move: ['golem_move', 0.8, 0.4] },
   vampire: { spot: ['vampire_spot', 1, 0.9, 'gong'], die: ['vampire_die', 1, 1, 'summon'] },
 };
@@ -1237,7 +1233,7 @@ function audioTick(dt) {
     const spot = { x: G.st.x + (Math.random() - 0.5) * 8, y: G.st.y + (Math.random() - 0.5) * 8 };
     if (x < P.drip) sfx('drip', spot);
     else if (x < 0.85) {   // something moving out of sight
-      const far = G.st.monsters.filter(m => !m.dead && !m.awake && !MONSTERS[m.type].mimic && !MONSTERS[m.type].boss && Math.hypot(m.x - G.st.x, m.y - G.st.y) > 4);
+      const far = G.st.monsters.filter(m => !m.dead && !m.awake && !MONSTERS[m.type].boss && Math.hypot(m.x - G.st.x, m.y - G.st.y) > 4);
       if (far.length) sfx('mspot', far[rnd(0, far.length - 1)]);
     } else sfx('rumble', spot);
   }

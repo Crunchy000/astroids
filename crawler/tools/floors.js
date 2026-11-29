@@ -19,7 +19,7 @@ module.exports = [
   {
     name: 'The Old Cellars', wall: 'stone', wall2: 'moss', floor: 'floor1', ceil: 'ceil1', door: 'door_wood', startDir: 1,
     key: 'iron_key', goal: 'stairs', ambient: 0.10,
-    monsters: { r: 'rat', o: 'slime', g: 'orc' },
+    monsters: { r: 'whelp', o: 'slime', g: 'orc' },
     items: { 1: 'heal', 2: 'ration', 3: 'iron_key', 6: 'scroll_flame', 7: 'gold', 8: 'mana',
       A: 'helm1', B: 'sword1', C: 'chest1', E: 'bow1', F: 'legs1', H: 'chest2', I: 'mace1', J: 'sword2', K: 'staff1', N: 'boots1' },
     drops: ['helm1', 'chest1', 'legs1', 'boots1', 'sword1', 'mace1', 'bow1', 'staff1'],
@@ -53,7 +53,7 @@ module.exports = [
   {
     name: 'The Bone Halls', wall: 'crypt', wall2: 'bones', floor: 'floor2', ceil: 'ceil2', door: 'door_iron', startDir: 2,
     key: 'bone_key', goal: 'stairs', ambient: 0.07,
-    monsters: { s: 'skeleton', p: 'spider', f: 'golem', d: 'drake', m: 'mimic' },
+    monsters: { s: 'skeleton', p: 'spider', f: 'golem', d: 'drake', m: 'woad' },
     items: { 1: 'heal', 2: 'ration', 3: 'bone_key', 4: 'sun_rune', 6: 'scroll_mend', 7: 'gold', 8: 'mana',
       A: 'helm2', B: 'mace2', C: 'legs2', E: 'bow2', F: 'boots2', H: 'bow3', I: 'staff2', J: 'chest2', K: 'sword3', N: 'chest2' },
     drops: ['helm2', 'chest2', 'legs2', 'boots2', 'sword2', 'mace2', 'bow2', 'staff2', 'helm1', 'legs1', 'boots1'],
@@ -88,7 +88,7 @@ module.exports = [
   {
     name: 'The Ember Sanctum', wall: 'ember', wall2: 'obsidian', floor: 'floor3', ceil: 'ceil3', door: 'door_iron', startDir: 1,
     key: 'ember_key', goal: 'everflame', goalMonster: 'vampire', ambient: 0.12,
-    monsters: { i: 'imp', k: 'magma', x: 'vampire', m: 'mimic' },
+    monsters: { i: 'imp', k: 'magma', x: 'vampire', m: 'woad' },
     items: { 1: 'heal', 2: 'ration', 3: 'ember_key', 6: 'scroll_flame', 7: 'gold', 8: 'mana',
       A: 'helm3', B: 'sword4', C: 'staff3', E: 'legs3', F: 'boots3', H: 'chest3', I: 'mace3', J: 'bow4', K: 'helm4', N: 'staff4', O: 'mace4', P: 'chest4' },
     drops: ['helm3', 'chest3', 'legs3', 'boots3', 'sword3', 'mace3', 'bow3', 'staff3', 'legs4', 'boots4'],

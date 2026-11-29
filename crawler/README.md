@@ -26,7 +26,7 @@ A first-person, step-and-turn dungeon crawler for phones. Four heroes go down th
 
 ### The art
 
-- **Monsters and heroes:** the blocky monsters (each seen from the front, the side and the back) and the four framed hero portraits were made in Gemini for this game. `tools/cut_views.py SHEETS_DIR` cuts each view out: the flat-magenta sheet with a colour key that unmixes the magenta from soft edges, the sheets painted on a fake grey checkerboard with BiRefNet masks plus a clean-up that takes back flames the model let go, keeps real gaps open, and removes checker grey from the edges without eating thin horns or flames. `tools/split_views.py` then gives all of a monster's views one scale, one palette and the same foot line. The party cards use a square crop of each portrait; the profile shows the whole picture.
+- **Monsters and heroes:** the blocky monsters (each seen from the front, the side and the back) and the four framed hero portraits were made in Gemini for this game. `tools/cut_views.py SHEETS_DIR` cuts each view out: the flat-magenta sheets with a colour key that unmixes the magenta (and the purple drop shadows) from soft edges, the sheets painted on a fake grey checkerboard with BiRefNet masks plus a clean-up that takes back flames the model let go, keeps real gaps open, and removes checker grey from the edges without eating thin horns or flames. `tools/split_views.py` then gives all of a monster's views one scale, one palette and the same foot line. The party cards use a square crop of each portrait; the profile shows the whole picture.
 - **Gear icons:** `tools/gear_icons.py` draws all 36 weapon and armour icons from simple shapes on a 16x16 grid in each tier's colours.
 - **The blocky figure** on the profile screen is drawn live in `game.js` (boxes in an oblique view, two pixels per block) and changes with every piece of armour.
 - **Everything else** (wall, floor and door textures, wall details, items and the title picture) was painted on a Google Colab T4 GPU with Stable Diffusion XL and the `nerijs/pixel-art-xl` LoRA, then turned into true low-resolution pixel art here:
@@ -49,14 +49,14 @@ CC0 collections need no credit; they are listed with thanks. The one CC-BY colle
 
 | Collection | Author | Licence | Used for |
 |---|---|---|---|
-| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | CC0 | footsteps, turning, sword and arrow hits, levers, opening and closing the bag and pages, golem footsteps, mimic hurt |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | CC0 | footsteps, turning, sword and arrow hits, levers, opening and closing the bag and pages, footsteps of golems, whelps and woad raiders |
 | [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney | CC0 | the menu tick |
-| [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | CC0 | coins, picking things up, the firebolt, drake cries, golem hurt and death, mimic death, slime attack and death |
-| [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 | drake attack and fire breath, mimic bite, orc attack and death, spider hurt and death |
-| [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 | bell, gong, lever, unlocking, the map, splashes, the mimic waking |
+| [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | CC0 | coins, picking things up, the firebolt, drake and swamp whelp cries, golem hurt and death, slime attack and death |
+| [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 | drake and swamp whelp attacks, the drake's breath, orc and woad raider attacks and deaths, spider hurt and death |
+| [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 | bell, gong, lever, unlocking, the map, splashes |
 | [150 Combat Sound Effects (gathers CC0 sounds by Kenney, lentikula and others)](https://opengameart.org/content/150-combat-sound-effects) | untamedpixels | CC0 | bumping into walls, mace and sword hits, fire, levelling up, rumbles, thuds, victory, spell impacts |
 | [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | artisticdude | CC0 | sword and mace swings |
-| [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude | CC0 | a sword swing, blocking, equipping, picking up gear, arrow hits, golem, orc, slime, mimic, spider and vampire voices |
+| [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude | CC0 | a sword swing, blocking, equipping, picking up gear, arrow hits, golem, orc, woad raider, slime, spider and vampire voices |
 | [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects) | artisticdude | CC-BY 3.0 (also offered as CC-BY-SA 3.0) | the bow shot |
 | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas | CC0 | blade clanks |
 | [10 Impact/Shield Blocks](https://opengameart.org/content/10-impactshield-blocks) | StarNinjas | CC0 | guarding and shield blocks |
@@ -70,7 +70,6 @@ CC0 collections need no credit; they are listed with thanks. The one CC-BY colle
 | [Zombie / Skeleton / Monster Voice Effects](https://opengameart.org/content/zombie-skeleton-monster-voice-effects) | ArcadeParty | CC0 | the male heroes' hurt and falling cries |
 | [Bones rattle](https://opengameart.org/content/bones-rattle) | congusbongus | CC0 | skeletons moving and getting hurt |
 | [SkeletonSFXShortPack](https://opengameart.org/content/skeletonsfxshortpack) | Colodical | CC0 | skeletons noticing you and dying |
-| [Squeaky Rat](https://opengameart.org/content/squeaky-rat) | qubodup | CC0 | all the rat voices |
 | [Insect or alien scream (short)](https://opengameart.org/content/insect-or-alien-scream-short) | qubodup | CC0 | the spider noticing you |
 | [Liquid Bottle Drink Set](https://opengameart.org/content/liquid-bottle-drink-set) | qubodup | CC0 | uncorking and drinking potions |
 | [3 dark magic spells](https://opengameart.org/content/3-dark-magic-spells) | qubodup | CC0 | summoning, the vampire's bolt, the game-over sting |

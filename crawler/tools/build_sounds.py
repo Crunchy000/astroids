@@ -40,7 +40,6 @@ ZV = 'dl2/zombie-skeleton-monster-voice-effects/Voice%20Effects%20Zombie-Skeleto
 FEM = 'dl2/female-hurt-grunts-groans/female_hurt_grunts_groans_1.ogg'
 TINY = 'dl2/tiny-vicious-creature/tiny-vicious-creature.ogg'
 DARK = 'dl2/3-dark-magic-spells/dark_magic_x/dark_magic/'
-RAT = 'dl2/squeaky-rat/qubodupSqueakyRat_x/qubodupSqueakyRat/qubodupSqueakyRat'
 CURE = 'dl2/cure-magic/curemagic_x/'
 DRINK = 'dl2/liquid-bottle-drink-set/qubodup-bottle-and-drink-sounds_x/qubodup-bottle-and-drink-sounds/'
 MOAN = 'dl2/ghost-monster-voice-moaning-growling/qubodup-GhostMoans_x/qubodup-GhostMoans/wav/'
@@ -118,8 +117,6 @@ SPEC = {
     'amb_drips': [('dl2/dripping-water-loop/atmosbasement.mp3_.flac', {'s': 1.2, 'e': 19.5, 'loop': 1.5})],
     'amb_fire': [('dl2/fire-crackling/fire-1.wav', {'s': 0.1, 'e': 2.8, 'loop': 0.6})],
     # monsters: spot (it notices you), hurt, die, attack, shoot and move
-    'rat_spot': [(RAT + 'Attack.ogg', {})], 'rat_hurt': [(RAT + 'Pain.ogg', {})], 'rat_die': [(RAT + 'Death.ogg', {})],
-    'rat_attack': [(RAT + 'Attack.ogg', {'rate': 0.9})],
     'slime_spot': [(R + 'NPC/slime/slime6.wav', {}), (R + 'NPC/slime/slime8.wav', {})],
     'slime_hurt': [(R + f'NPC/slime/slime{i}.wav', {}) for i in (1, 4, 5)],
     'slime_attack': [(G + 'creature_slime_01.ogg', {}), (G + 'creature_slime_03.ogg', {})],
@@ -142,10 +139,6 @@ SPEC = {
     'golem_attack': [(R + 'NPC/giant/giant4.wav', {}), (R + 'NPC/giant/giant1.wav', {})],
     'golem_die': [('dl2/cave-in/cave_in_-_starninjas.ogg', {'max': 1.8}), (G + 'stones_03.ogg', {})],
     'golem_move': [(K + f'footstep0{i}.ogg', {'rate': 0.55, 'lp': 1500}) for i in (2, 4, 9)],
-    'mimic_spot': [(H + 'wooded_box_open.ogg', {})],
-    'mimic_hurt': [(K + 'creak3.ogg', {}), (R + 'inventory/wood-small.wav', {})],
-    'mimic_attack': [(C + 'eat_02.ogg', {}), (C + 'eat_04.ogg', {})],
-    'mimic_die': [(G + 'item_wood_01.ogg', {}), (R + 'inventory/coin2.wav', {})],
     'drake_spot': [(G + 'creature_roar_03.ogg', {}), (C + 'roar_02.ogg', {})],
     'drake_hurt': [(G + 'creature_roar_01.ogg', {}), (C + 'monster_03.ogg', {})],
     'drake_attack': [(C + 'monster_06.ogg', {}), (C + 'roar_01.ogg', {})],
