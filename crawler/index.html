@@ -44,7 +44,7 @@ button { font: inherit; color: inherit; }
 @keyframes floatup { from { transform: translate(-50%, 0) scale(1.2); opacity: 1; } to { transform: translate(-50%, -38px) scale(1); opacity: 0; } }
 
 /* --- message log --- */
-#log { flex: 0 0 auto; min-height: 34px; padding: 3px 8px; background: var(--panel); border: 2px solid var(--edge); border-radius: 4px;
+#log { flex: 0 0 auto; height: 42px; padding: 3px 8px; background: var(--panel); border: 2px solid var(--edge); border-radius: 4px;
   font-size: 12.5px; color: var(--text-2); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
 #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #log div:last-child { color: var(--text); }
@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; }
 .sb svg { width: 24px; height: 24px; fill: var(--gold); }
 
 /* --- overlays (bag, map, menus) --- */
-.sheet { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; overflow-y: auto; background: #0b0906f2; padding: 10px;
+.sheet { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; overflow-y: auto; background: var(--bg); padding: 10px;
   padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .sheet.open { display: flex; }
 .sheet h2 { margin: 0 0 8px; font-size: 17px; color: var(--gold); display: flex; justify-content: space-between; align-items: center; }
