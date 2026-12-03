@@ -23,6 +23,9 @@ Thin parts with no inside to compare against (horns, flames) are left alone, exc
 the nearest strongly coloured pixel.
 
 The views then go through split_views.pixel(): one scale, one palette, feet aligned, a dark outline.
+
+The imp and the magma golem are no longer in the game (the ember whelp and magma drake from tools/recolour.py took their
+place), so they have no sprite set here, though their crops are kept.
 """
 import sys, os, subprocess
 import numpy as np
@@ -279,8 +282,6 @@ SETS = {
     'spider': (100, lambda: dict(f=C('spider_0'), s=C('spider_1'), b=C('spider_2'))),
     'golem': (120, lambda: dict(f=C('golem_0'), s=C('golem_1'), b=C('golem_2'))),
     'drake': (112, lambda: dict(f=C('drake_0'), s=C('drake_1'), b=C('drake_2'))),
-    'imp': (92, lambda: dict(f=C('imp_0'), s=F(C('imp_3')), b=C("imp_2"))),
-    'magma': (120, lambda: dict(f=C('magma_0'), s=C('magma_3'), b=C('magma_2'))),
     'vampire': (116, lambda: dict(f=C('vampire_0'), s=F(C('vampire_3')), b=C('vampire_2'))),
     'whelp': (96, lambda: dict(f=cut_flat('mons6', 0, keep_bits=True, unpink=True), s=cut_flat('mons6', 1, keep_bits=True, unpink=True),
                                b=cut_flat('mons6', 2, keep_bits=True, unpink=True))),

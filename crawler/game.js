@@ -16,7 +16,10 @@ const ITEMS = {
   mana: { name: 'Mana draught', desc: 'Restores 18 mana to Oswin or Alder.', use: 'caster' },
   ration: { name: 'Trail ration', desc: 'Bread and hard cheese. Everyone regains 12 health.', use: 'party' },
   iron_key: { name: 'Iron key', desc: 'Opens a locked door in the Old Cellars.', key: true },
+  copper_key: { name: 'Verdigris key', desc: 'Opens a locked door in the Sunken Cistern.', key: true },
   bone_key: { name: 'Bone key', desc: 'Opens a locked door in the Bone Halls.', key: true },
+  grave_key: { name: 'Grave key', desc: 'Opens a locked door in the Ossuary.', key: true },
+  drake_key: { name: 'Drake key', desc: 'Opens a locked door in the Drake Roost.', key: true },
   ember_key: { name: 'Ember key', desc: 'Opens the door of the Ember Sanctum.', key: true },
   scroll_flame: { name: 'Scroll of flame', desc: 'Read it to burn whatever stands in front of you for 24 to 34.', use: 'read' },
   scroll_mend: { name: 'Scroll of mending', desc: 'Read it to heal the whole party for 25 and raise the fallen.', use: 'read' },
@@ -57,9 +60,11 @@ const MONSTERS = {
   golem: { name: 'Moss golem', hp: 70, dmg: [6, 12], atk: 1.9, move: 1.7, xp: 26, h: 1.05, armor: 1, drop: 0.55 },
   woad: { name: 'Woad raider', hp: 70, dmg: [6, 11], atk: 1.3, move: 1.1, xp: 30, h: 0.86, drop: 1, gearDrop: true },
   drake: { name: 'Moss drake', hp: 170, dmg: [7, 13], atk: 1.5, move: 0.9, xp: 70, h: 0.94, armor: 1, ranged: 5.5, rdmg: [8, 13], rfx: 'fx_acid', rflash: '#5cff7a', loot: 'chest3' },
-  imp: { name: 'Ember imp', hp: 32, dmg: [5, 9], atk: 1.1, move: 0.65, xp: 20, h: 0.6, fly: 0.25, drop: 0.3 },
-  magma: { name: 'Magma golem', hp: 100, dmg: [8, 14], atk: 1.6, move: 1.3, xp: 40, h: 1.15, armor: 2, drop: 0.75 },
-  vampire: { name: 'Lord Vesper', hp: 340, dmg: [10, 17], atk: 1.4, move: 1.6, xp: 0, h: 1.0, armor: 2, boss: true, ranged: 4.2, rdmg: [10, 15], rfx: 'fx_blood', rflash: '#c0142a' },
+  ashwhelp: { name: 'Ash whelp', hp: 30, dmg: [4, 8], atk: 1.1, move: 0.7, xp: 14, h: 0.55, drop: 0.3 },
+  emberwhelp: { name: 'Ember whelp', hp: 34, dmg: [5, 9], atk: 1.1, move: 0.65, xp: 20, h: 0.55, fly: 0.25, drop: 0.3 },
+  magdrake: { name: 'Magma drake', hp: 110, dmg: [8, 14], atk: 1.6, move: 1.2, xp: 45, h: 0.94, armor: 2, drop: 0.75, ranged: 4, rdmg: [7, 12], rfx: 'fx_fire', rflash: '#ff7a1a' },
+  frostdrake: { name: 'Frost drake', hp: 210, dmg: [9, 15], atk: 1.5, move: 0.9, xp: 90, h: 0.94, armor: 2, ranged: 5.5, rdmg: [9, 14], rfx: 'fx_frost', rflash: '#8fdcff', loot: 'mace4' },
+  vampire: { name: 'Lord Vesper', hp: 420, dmg: [11, 18], atk: 1.4, move: 1.6, xp: 0, h: 1.0, armor: 2, boss: true, ranged: 4.2, rdmg: [10, 15], rfx: 'fx_blood', rflash: '#c0142a' },
 };
 const HEROES = [
   { name: 'Brynja', cls: 'Shieldmaiden', pic: 'b_fighter', pf: 'pf_fighter', hp: 44, mp: 0, front: true, wkind: 'sword', look: { skin: '#d49a72', hair: '#a4532a', braids: true, eye: '#3d7a3a', cloth: '#6a7480', trim: '#4a3020', shield: true },
@@ -71,7 +76,7 @@ const HEROES = [
   { name: 'Alder', cls: 'Wizard', pic: 'b_mage', pf: 'pf_mage', hp: 24, mp: 26, wkind: 'staff', look: { skin: '#e2b48e', hair: '#c9c9cf', beard: '#dcdce2', longBeard: true, eye: '#6a3fb0', cloth: '#26357e', trim: '#d4a531', hat: '#2a3c8c', robe: true },
     acts: [{ id: 'shoot', label: 'Spark', cd: 1.4 }, { id: 'fire', icon: 's_fire', label: 'Firebolt', cd: 2.2, mp: 5 }] },
 ];
-const XP_LEVELS = [0, 30, 80, 150, 240, 360, 520, 720];
+const XP_LEVELS = [0, 40, 110, 210, 340, 500, 700, 950, 1250, 1600];
 const DECAL_TEXT = {
   banner: 'A tattered banner of Brindle hangs here, scorched at the edges.', grate: 'An iron grate. Cold air and the sound of dripping water come through it.',
   chains: 'Rusted shackles. Whoever wore them is long gone.', skulls: 'Skulls, stacked with care. Their empty eyes follow you.',
@@ -148,7 +153,7 @@ function makeFx() {
     }
     TEX[name] = texFromCanvas(c);
   };
-  ball('fx_fire', '#fff3b0', '#ff7a1a'); ball('fx_spark', '#ffffff', '#6fc3ff'); ball('fx_lich', '#ffd6ff', '#b03cff'); ball('fx_acid', '#eaffb0', '#4fd13a'); ball('fx_blood', '#ffd0d0', '#c0142a'); ball('fx_bolt', '#ffffff', '#cfc6a8');
+  ball('fx_fire', '#fff3b0', '#ff7a1a'); ball('fx_spark', '#ffffff', '#6fc3ff'); ball('fx_lich', '#ffd6ff', '#b03cff'); ball('fx_acid', '#eaffb0', '#4fd13a'); ball('fx_blood', '#ffd0d0', '#c0142a'); ball('fx_bolt', '#ffffff', '#cfc6a8'); ball('fx_frost', '#f4fdff', '#7fd4ff');
   const c = canvasOf(16, 16), g = c.getContext('2d'); g.fillStyle = '#c9a26a'; g.fillRect(7, 2, 2, 12); g.fillStyle = '#ddd'; g.fillRect(6, 1, 4, 3);
   TEX.fx_arrow = texFromCanvas(c);
 }
@@ -253,8 +258,8 @@ function buildLevel() {
 }
 const solidType = t => t === 'wall' || t === 'wall2' || t === 'secret' || t === 'stairs' || t === 'stairs_up';
 const cellAt = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h) ? 'wall' : G.st.cells[y * L.w + x];
-function checkpoint() { try { localStorage.setItem('lanternfall2', JSON.stringify(G)); } catch (e) { /* storage may be blocked */ } }
-function loadSave() { try { const s = localStorage.getItem('lanternfall2'); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function checkpoint() { try { localStorage.setItem('lanternfall3', JSON.stringify(G)); } catch (e) { /* storage may be blocked */ } }
+function loadSave() { try { const s = localStorage.getItem('lanternfall3'); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
 // ---------------------------------------------------------------- rendering
 function camera() {
@@ -611,10 +616,10 @@ function damageMonster(m, dmg, hi) {
     for (let k = 0; k < 8 && n < 2; k++) {
       const x = m.x + [1, -1, 0, 0, 2, -2, 0, 0][k], y = m.y + [0, 0, 1, -1, 0, 0, 2, -2][k];
       if (cellAt(x, y) === 'floor' && !monsterAt(x, y) && !(x === G.st.x && y === G.st.y)) {
-        G.st.monsters.push({ id: 100 + k, type: 'imp', x, y, hp: MONSTERS.imp.hp, cdA: 1.5, cdM: 1, awake: true }); n++;
+        G.st.monsters.push({ id: 100 + k, type: 'emberwhelp', x, y, hp: MONSTERS.emberwhelp.hp, cdA: 1.5, cdM: 1, awake: true }); n++;
       }
     }
-    say('Vesper hisses and calls imps out of the brazier fire!', 'bad'); sfx('summon', m); flashView('#ff7a1a');
+    say('Vesper hisses and calls ember whelps out of the brazier fire!', 'bad'); sfx('summon', m); flashView('#ff7a1a');
   }
   if (m.hp <= 0) {
     m.dead = true; m.dieT = 0.6; G.kills++; sfx('mdie', m);
@@ -1053,9 +1058,9 @@ function lose() {
 function win() {
   G.mode = 'won'; checkpointClear(); setTimeout(() => sfx('win'), 300);
   const mins = Math.round(G.time / 60);
-  setTimeout(() => showDialog(`You lift the Everflame and its light fills the Sanctum. You carry it up through three floors of dark, and Brindle burns bright again.\n\nParty level ${G.lvl}, ${G.kills} foes defeated, ${G.gold} gold, ${mins} minutes.`, [['Play again', newGameStart], ['Main menu', showTitle]]), 400);
+  setTimeout(() => showDialog(`You lift the Everflame and its light fills the Sanctum. You carry it up through ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][LEVELS.length] || LEVELS.length} floors of dark, and Brindle burns bright again.\n\nParty level ${G.lvl}, ${G.kills} foes defeated, ${G.gold} gold, ${mins} minutes.`, [['Play again', newGameStart], ['Main menu', showTitle]]), 400);
 }
-function checkpointClear() { try { localStorage.removeItem('lanternfall2'); } catch (e) { /* ignore */ } }
+function checkpointClear() { try { localStorage.removeItem('lanternfall3'); } catch (e) { /* ignore */ } }
 
 // ---------------------------------------------------------------- audio (recorded sound effects)
 // Every sound is a recorded clip from free CC0 packs (see tools/build_sounds.py), loaded after the first tap.
@@ -1189,14 +1194,17 @@ function play(n, m) {
   }
 }
 // What each monster sounds like: spot (it notices you), hurt, die, attack, shoot and move (footfalls, nearby only).
-// Monsters without a clip of their own borrow one, pitched to suit: the magma golem is a deeper, burning moss golem, the swamp
-// whelp a small, squeaky drake and the woad raider a sword-swinging orc.
+// Monsters without a clip of their own borrow one, pitched to suit: the whelps are small, squeaky drakes (the ember whelp
+// shrieks with the old imp's voice), the magma drake a deeper, burning drake and the woad raider a sword-swinging orc.
 const MON_SOUND = {
   orc: { move: ['golem_move', 1.3, 0.25] },
   skeleton: { attack: ['skeleton_hurt', 1, 0.8, 'swing_sword'], shoot: ['bow', 1.05, 0.8] },
   golem: { attack: ['golem_attack', 1, 0.9, 'hit_mace'] },
-  magma: { spot: ['golem_spot', 0.85], hurt: ['golem_hurt', 0.85], attack: ['golem_attack', 0.85, 0.9, 'fire'], die: ['golem_die', 0.85, 1, 'fire'], move: ['golem_move', 0.9] },
   whelp: { spot: ['drake_spot', 1.6, 0.7], hurt: ['drake_hurt', 1.6, 0.7], attack: ['drake_attack', 1.5, 0.7], die: ['drake_die', 1.6, 0.7], move: ['step', 1.3, 0.5] },
+  ashwhelp: { spot: ['drake_spot', 1.35, 0.75], hurt: ['drake_hurt', 1.35, 0.75], attack: ['drake_attack', 1.3, 0.75], die: ['drake_die', 1.35, 0.75], move: ['step', 1.2, 0.5] },
+  emberwhelp: { spot: ['imp_spot', 1], hurt: ['imp_hurt', 1], attack: ['imp_attack', 1, 0.8, 'fire'], die: ['imp_die', 1], move: ['imp_move', 1] },
+  magdrake: { spot: ['drake_spot', 0.85], hurt: ['drake_hurt', 0.85], attack: ['drake_attack', 0.85, 0.9, 'fire'], die: ['drake_die', 0.85, 1, 'fire'], shoot: ['drake_shoot', 0.85, 0.8, 'firebolt'], move: ['golem_move', 0.85, 0.4] },
+  frostdrake: { spot: ['drake_spot', 1.1], hurt: ['drake_hurt', 1.1], attack: ['drake_attack', 1.1], die: ['drake_die', 1.1], shoot: ['drake_shoot', 1.15], move: ['golem_move', 0.8, 0.4] },
   woad: { spot: ['orc_spot', 1.12], hurt: ['orc_hurt', 1.12], attack: ['orc_attack', 1.1, 0.8, 'swing_sword'], die: ['orc_die', 1.12], move: ['step', 0.9, 0.6] },
   drake: { move: ['golem_move', 0.8, 0.4] },
   vampire: { spot: ['vampire_spot', 1, 0.9, 'gong'], die: ['vampire_die', 1, 1, 'summon'] },
@@ -1208,17 +1216,12 @@ function voice(type, k) {
   if (SFX[name]) clip(name, { v: k === 'move' ? 0.35 : 0.8 });
   else if (k === 'attack' && SFX[type + '_spot']) clip(type + '_spot', { v: 0.8, rate: 1.1 });
 }
-// Each floor has its own air: a dungeon ambience bed (deeper further down), water dripping on the upper floors and
-// brazier fire in the Sanctum, plus now and then a drip, a far rumble or something moving out of sight.
-const AMB = [
-  { rate: 1, drips: 0.5, fire: 0, drip: 0.6 },
-  { rate: 0.88, drips: 0.35, fire: 0, drip: 0.4 },
-  { rate: 0.76, drips: 0, fire: 0.45, drip: 0.1 },
-];
+// Each floor has its own air (amb in tools/floors.js): a dungeon ambience bed (deeper further down), water dripping on the
+// upper floors and fire in the Roost and the Sanctum, plus now and then a drip, a far rumble or something moving out of sight.
 let amb = null, ambNext = 2, beatNext = 0;
 function ambience(floor, retry) {
   if (!AC) return;
-  const P = AMB[Math.min(floor || 0, AMB.length - 1)], t = AC.currentTime;
+  const P = (LEVELS[floor || 0] || LEVELS[0]).amb, t = AC.currentTime;
   if (amb && amb.P === P && !retry) return;
   if (amb) { const old = amb; old.g.gain.setTargetAtTime(0.0001, t, 0.6); setTimeout(() => old.nodes.forEach(n => { try { n.stop(); } catch (e) { /* stopped */ } }), 4000); }
   const g = AC.createGain(), nodes = [];
@@ -1357,7 +1360,7 @@ async function main() {
   requestAnimationFrame(loop);
   const q = new URLSearchParams(location.search);   // ?play skips the title (used for screenshots and tests)
   if (q.has('play')) { newGameStart(); if (q.get('floor')) enterFloor(+q.get('floor'), true); }
-  window.LF = { get G() { return G; }, openHero, equipGear, upgradeFor, armourPts, tryAct, interact, heroAct, enterFloor, openBag, openMap, pickUp, useItem,
+  window.LF = { get G() { return G; }, L: () => L, TEX, ITEMS, itex, openHero, equipGear, upgradeFor, armourPts, tryAct, interact, heroAct, enterFloor, openBag, openMap, pickUp, useItem,
     tp(x, y, dir) { G.st.x = x; G.st.y = y; G.st.dir = dir; G.anim = null; G.cam = { x: x + 0.5, y: y + 0.5, a: dir * Math.PI / 2 - Math.PI / 2 }; afterMove(); distField = null; } };
 }
 main();
